@@ -6,7 +6,7 @@
 
 ### [▶ Launch Live Demo](https://cjqu001.github.io/cqOS/)
 
-[Standalone single-file preview](https://cjqu001.github.io/cqOS/CQ-OS-Preview.html) · [PDF design book](docs/CQ-OS-Design-Book.pdf) · [Ecosystem map](docs/diagrams/ecosystem-mindmap.svg) · [Architecture](ARCHITECTURE.md)
+[Standalone single-file preview](https://cjqu001.github.io/cqOS/CQ-OS-Preview.html) · [PDF design book](https://cjqu001.github.io/cqOS/docs/CQ-OS-Design-Book.pdf) · [Ecosystem map](docs/diagrams/ecosystem-mindmap.svg) · [Architecture](ARCHITECTURE.md)
 
 *The demo runs entirely in your browser with fictional data — nothing to install, no account, no access to anyone’s files.*
 
