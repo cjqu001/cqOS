@@ -17,7 +17,7 @@ export const WORKFLOWS: { id: string; title: string; steps: FlowStep[] }[] = [
     { t: "Convert to task", s: "one click / voice" }, { t: "GTD inbox", s: "linked to message id" }, { t: "Clarify", s: "project · context · due" }, { t: "Next action", s: "email stays in mailbox", tone: "green" },
   ] },
   { id: "wf-voice", title: "Voice command processing", steps: [
-    { t: "Mic button / Alt+M", s: "push to talk" }, { t: "Record audio", s: "MediaRecorder + VAD" }, { t: "Local Whisper", s: "faster-whisper on GPU", tone: "violet" },
+    { t: "Mic button / Alt+M", s: "push to talk" }, { t: "Record audio", s: "MediaRecorder + VAD" }, { t: "Local Whisper", s: "faster-whisper · GPU or CPU", tone: "violet" },
     { t: "Text", s: "or browser STT / typed" }, { t: "Normalize", s: "wake words · fillers" }, { t: "Interpret", s: "verbs · phrases · fuzzy" },
     { t: "Command registry", s: "nav · apps · actions" }, { t: "Run action", s: "navigate · open · capture" }, { t: "Feedback", s: "HUD (+ optional TTS)", tone: "green" },
   ] },

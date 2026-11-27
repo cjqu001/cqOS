@@ -121,7 +121,7 @@ async function main() {
     }
     // Voice HUD in action (typed command through the same pipeline)
     await go(page, "/voice");
-    await page.getByLabel("Typed command").fill("open my habit tracker");
+    await page.getByLabel("Typed command").fill("add task call the lab about the results");
     await page.getByLabel("Typed command").press("Enter");
     await page.waitForTimeout(400);
     await page.screenshot({ path: join(SHOTS, "26-voice-command-result.png") });
