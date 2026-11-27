@@ -1,0 +1,76 @@
+name: Test & publish demo
+
+# Every push to main is tested; only a fully green build is deployed, so a
+# failing commit never replaces the last good demo at the permanent URL.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r backend/requirements-dev.txt
+      - run: python -m pytest backend/tests -q
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - name: Type check
+        run: npx tsc --noEmit -p .
+      - name: Lint
+        run: npx eslint src
+      - name: Unit & UI tests
+        run: npx vitest run
+      - name: Build public demo (synthetic data, base /cqOS/)
+        run: npx vite build --mode demo --outDir dist-demo
+      - name: Build standalone single-file preview
+        run: npx vite build --mode single
+      - name: Assemble site
+        run: |
+          cp dist-single/index.html dist-demo/CQ-OS-Preview.html
+          mkdir -p dist-demo/docs
+          cp ../docs/CQ-OS-Design-Book.pdf dist-demo/docs/ 2>/dev/null || true
+          cp -r ../docs/diagrams dist-demo/docs/ 2>/dev/null || true
+          cp -r ../docs/screenshots dist-demo/docs/ 2>/dev/null || true
+          touch dist-demo/.nojekyll
+      - uses: actions/upload-pages-artifact@v3
+        if: github.event_name != 'pull_request'
+        with:
+          path: frontend/dist-demo
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
