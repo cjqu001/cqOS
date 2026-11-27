@@ -34,7 +34,8 @@ def test_state_roundtrip(client):
 
 
 def test_state_rejects_bad_keys(client):
-    assert client.put("/api/state/../etc", json={}).status_code in (400, 404)
+    # path traversal never reaches the store (normalized away → 404/405)
+    assert client.put("/api/state/../etc", json={}).status_code in (400, 404, 405)
     assert client.put("/api/state/bad key", json={}).status_code == 400
     assert client.get("/api/state/missing").status_code == 404
 

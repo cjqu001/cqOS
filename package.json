@@ -1,0 +1,17 @@
+{
+  "name": "cq-os",
+  "private": true,
+  "version": "0.1.0",
+  "description": "CQ OS — self-hosted, voice-controlled personal operating system",
+  "license": "MIT",
+  "scripts": {
+    "setup": "npm --prefix frontend ci && python -m pip install -r backend/requirements.txt",
+    "dev": "npm --prefix frontend run dev",
+    "build": "npm --prefix frontend run build",
+    "test": "npm --prefix frontend test && python -m pytest backend/tests -q",
+    "docs": "node scripts/capture.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.48.0"
+  }
+}

@@ -117,7 +117,7 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
         <Link to="/launcher" className="dock-item" title="All applications" aria-label="All applications"><Icon name="LayoutGrid" size={17} /></Link>
       </nav>
       <div className="spacer" />
-      <button className="btn btn-sm" onClick={() => os.setCaptureOpen(true)} title="Quick capture (Alt+N)"><Icon name="Plus" size={14} /><span className="nav-label">Capture</span></button>
+      <button className="btn btn-sm hide-mobile" onClick={() => os.setCaptureOpen(true)} title="Quick capture (Alt+N)"><Icon name="Plus" size={14} /><span className="nav-label">Capture</span></button>
       <button
         className={`mic-btn ${v.state}`}
         onClick={os.toggleVoice}
@@ -132,8 +132,8 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
         <i className="dot" style={{ background: backend.ok ? "var(--green)" : __CQ_DEMO__ ? "var(--amber)" : "var(--slate)" }} />
         <span className="nav-label">{backend.ok ? "Local" : __CQ_DEMO__ ? "Demo" : "Offline"}</span>
       </span>
-      <button className="icon-btn" onClick={() => setSettings({ theme: dark ? "light" : "dark" })} aria-label="Toggle theme" title="Toggle light/dark"><Icon name={dark ? "Sun" : "Moon"} size={16} /></button>
-      <button className={`icon-btn ${settings.contextPanel ? "on" : ""}`} onClick={() => setSettings({ contextPanel: !settings.contextPanel })} aria-label="Toggle side panel" title="Toggle side panel"><Icon name={settings.contextPanel ? "PanelRightClose" : "PanelRightOpen"} size={16} /></button>
+      <button className="icon-btn hide-mobile" onClick={() => setSettings({ theme: dark ? "light" : "dark" })} aria-label="Toggle theme" title="Toggle light/dark"><Icon name={dark ? "Sun" : "Moon"} size={16} /></button>
+      <button className={`icon-btn hide-mobile ${settings.contextPanel ? "on" : ""}`} onClick={() => setSettings({ contextPanel: !settings.contextPanel })} aria-label="Toggle side panel" title="Toggle side panel"><Icon name={settings.contextPanel ? "PanelRightClose" : "PanelRightOpen"} size={16} /></button>
     </header>
   );
 }

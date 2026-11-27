@@ -23,7 +23,7 @@
   --accent-text: #0b5f58;
   --on-accent: #ffffff;
 
-  --red: #c2410c;     --red-soft: #fdeee6;
+  --red: #dc2626;     --red-soft: #fdecec;
   --amber: #b45309;   --amber-soft: #fdf3e1;
   --green: #15803d;   --green-soft: #e5f4ea;
   --blue: #2563eb;    --blue-soft: #e7eefd;
@@ -65,7 +65,7 @@
   --accent-soft: #0f2e2b;
   --accent-text: #5eead4;
   --on-accent: #062522;
-  --red: #fb923c;     --red-soft: #3a2116;
+  --red: #f87171;     --red-soft: #3a1c1c;
   --amber: #fbbf24;   --amber-soft: #352a12;
   --green: #4ade80;   --green-soft: #12301d;
   --blue: #60a5fa;    --blue-soft: #15243d;
@@ -487,3 +487,13 @@ kbd {
 .panel-foot svg, .small svg, .tiny svg { vertical-align: -2px; }
 .map-detail { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0 12px 12px; align-items: start; }
 @media (max-width: 900px) { .map-detail { grid-template-columns: 1fr; } }
+
+@media (max-width: 900px) {
+  .topbar { gap: 6px; padding: 0 8px; }
+  .topbar .hide-mobile, .topbar .badge .nav-label { display: none; }
+  .search-trigger { min-width: 0; }
+  .habit-grid { grid-template-columns: minmax(84px, 1fr) repeat(7, 22px) 34px; gap: 4px 3px; }
+  .habit-grid .habit-cell { width: 22px; height: 22px; }
+  .page-head .actions { margin-left: 0; }
+}
+@media (max-width: 900px) { .mobile-only { display: inline-grid !important; } }

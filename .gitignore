@@ -22,3 +22,4 @@ backend/data/
 .DS_Store
 Thumbs.db
 .vscode/
+node_modules/

@@ -1,11 +1,12 @@
 import { useSearchParams } from "react-router-dom";
-import { CollaborationDiagram, Flow, LayersDiagram, Sitemap, SystemDiagram } from "../../components/diagrams";
+import { CollaborationDiagram, Flow, LayersDiagram, Sitemap, SubmapDiagram, SystemDiagram } from "../../components/diagrams";
+import { ECOSYSTEM } from "../../data/ecosystem";
 import { PageHead, Panel, Tabs } from "../../components/ui";
 import { useCollection } from "../../core/store";
 import { INTEGRATION_LABELS, type IntegrationLevel } from "../../core/types";
 import { WORKFLOWS } from "../../data/workflows";
 
-type Tab = "system" | "layers" | "collaboration" | "workflows" | "sitemap" | "integration";
+type Tab = "system" | "layers" | "collaboration" | "workflows" | "submaps" | "sitemap" | "integration";
 
 export default function Architecture() {
   const [params, setParams] = useSearchParams();
@@ -16,7 +17,7 @@ export default function Architecture() {
       <PageHead title="Architecture" icon="Boxes" sub="How CQ OS fits together — hosting vs access, layers, collaboration boundaries and key workflows." />
       <Tabs value={tab} onChange={(t) => setParams({ tab: t })} items={[
         { id: "system", label: "System & devices" }, { id: "layers", label: "Layers" }, { id: "collaboration", label: "Collaboration" },
-        { id: "workflows", label: "Workflows", count: WORKFLOWS.length }, { id: "sitemap", label: "Sitemap" }, { id: "integration", label: "Integration levels" },
+        { id: "workflows", label: "Workflows", count: WORKFLOWS.length }, { id: "submaps", label: "Ecosystem submaps", count: ECOSYSTEM.length }, { id: "sitemap", label: "Sitemap" }, { id: "integration", label: "Integration levels" },
       ]} />
       {tab === "system" && (
         <Panel title="System architecture — hosting vs access" icon="Boxes">
@@ -31,6 +32,11 @@ export default function Architecture() {
           {WORKFLOWS.map((w) => (
             <Panel key={w.id} title={w.title} icon="ArrowRight"><div style={{ overflowX: "auto" }}><div style={{ minWidth: 900 }}><Flow id={w.id} label={w.title} steps={w.steps} perRow={w.steps.length > 8 ? 5 : w.steps.length > 6 ? 4 : w.steps.length} /></div></div></Panel>
           ))}
+        </div>
+      )}
+      {tab === "submaps" && (
+        <div className="grid cols-2">
+          {ECOSYSTEM.map((b) => <Panel key={b.id} title={b.name} icon={b.icon}><SubmapDiagram branch={b} /></Panel>)}
         </div>
       )}
       {tab === "sitemap" && <Panel title="Application sitemap" icon="Map"><div style={{ overflowX: "auto" }}><div style={{ minWidth: 1100 }}><Sitemap apps={apps} /></div></div></Panel>}

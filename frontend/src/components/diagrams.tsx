@@ -245,36 +245,68 @@ export function Flow({ steps, id, label, perRow = 6 }: { steps: FlowStep[]; id: 
 export function Sitemap({ apps }: { apps: { name: string; lifecycle: string; url: string }[] }) {
   const sections = Array.from(new Set(ROUTES.map((r) => r.section)));
   const colW = 230;
-  const w = 40 + sections.length * (colW + 20) + 280;
+  const appsX = 20 + sections.length * (colW + 20) + 40;
+  const w = appsX + 260;
   const maxRows = Math.max(...sections.map((s) => ROUTES.filter((r) => r.section === s).length));
   const ext = apps.filter((a) => a.lifecycle !== "phase1");
-  const h = Math.max(160 + maxRows * 40, 160 + ext.length * 28) + 40;
+  const bottom = 134 + maxRows * 40 + 16;
+  const h = Math.max(bottom + 40, 134 + ext.length * 28 + 20);
+  const launcherIdx = ROUTES.filter((r) => r.section === "Command center").findIndex((r) => r.path === "/launcher");
+  const lx = 20 + colW / 2, ly = 134 + launcherIdx * 40 + 32;
   return (
     <Svg w={w} h={h} label="CQ OS sitemap" id="sitemap">
-      <Box x={w / 2 - 160} y={16} w={320} h={50} title="CQ OS (HashRouter /#/…)" sub="sidebar · Ctrl+K · voice · g-shortcuts" tone="accent" fill />
+      <Box x={(appsX - 40) / 2 - 160} y={16} w={320} h={50} title="CQ OS (HashRouter /#/…)" sub="sidebar · Ctrl+K · voice · g-shortcuts" tone="accent" fill />
       {sections.map((sec, i) => {
         const x = 20 + i * (colW + 20);
         const items = ROUTES.filter((r) => r.section === sec);
         return (
           <g key={sec}>
-            <path d={`M${w / 2},66 C${w / 2},90 ${x + colW / 2},84 ${x + colW / 2},104`} fill="none" stroke="var(--border-strong)" strokeWidth={1.4} />
-            <text x={x + colW / 2} y={120} textAnchor="middle" fontSize={12.5} fontWeight={700} fill="var(--accent-text)">{sec}</text>
-            {items.map((r, k) => <Box key={r.path} x={x} y={134 + k * 40} w={colW} h={32} title={r.title} sub={undefined} tone={r.path === "/launcher" ? "blue" : "accent"} fs={12} />)}
-            {items.map((r, k) => <text key={r.path + "p"} x={x + colW - 8} y={154 + k * 40} textAnchor="end" fontSize={10} fill="var(--text-3)">{r.path}</text>)}
+            <path d={`M${(appsX - 40) / 2},66 C${(appsX - 40) / 2},90 ${x + colW / 2},84 ${x + colW / 2},104`} fill="none" stroke="var(--border-strong)" strokeWidth={1.4} />
+            <text x={x + colW / 2} y={120} textAnchor="middle" fontSize={13} fontWeight={700} fill="var(--accent-text)">{sec}</text>
+            {items.map((r, k) => (
+              <g key={r.path}>
+                <rect x={x} y={134 + k * 40} width={colW} height={32} rx={7} fill={r.path === "/launcher" ? "color-mix(in srgb, var(--blue) 12%, var(--surface))" : "var(--surface)"} stroke={r.path === "/launcher" ? "var(--blue)" : "var(--accent)"} strokeWidth={1.5} />
+                <text x={x + 10} y={155 + k * 40} fontSize={12.5} fontWeight={620} fill="var(--text)">{r.title}</text>
+                <text x={x + colW - 8} y={155 + k * 40} textAnchor="end" fontSize={10.5} fill="var(--text-3)">{r.path}</text>
+              </g>
+            ))}
           </g>
         );
       })}
-      {(() => {
-        const x = 20 + sections.length * (colW + 20) + 20;
-        const li = ROUTES.filter((r) => r.section === "Command center").findIndex((r) => r.path === "/launcher");
+      <text x={appsX + 120} y={120} textAnchor="middle" fontSize={13} fontWeight={700} fill="var(--blue)">Independent apps (via launcher)</text>
+      {ext.map((a, k) => <Box key={a.name} x={appsX} y={134 + k * 28} w={240} h={22} title={a.name} tone={a.lifecycle === "external" ? "red" : a.lifecycle === "future" ? "violet" : "blue"} fs={11.5} dashed={!a.url} />)}
+      <Arrow d={`M${lx},${ly} L${lx},${bottom} L${appsX - 20},${bottom} L${appsX - 20},${145} L${appsX - 3},${145}`} tone="blue" dashed label="tiles · voice “open …”" lx={(lx + appsX) / 2} ly={bottom - 6} />
+      <text x={appsX} y={h - 6} fontSize={10.5} fill="var(--text-3)">Dashed outline = URL not configured yet</text>
+    </Svg>
+  );
+}
+
+/** One ecosystem branch with every node and its description. */
+export function SubmapDiagram({ branch }: { branch: { id: string; name: string; nodes: { name: string; lc: string; desc: string }[] } }) {
+  const LC: Record<string, string> = { existing: "var(--lc-existing)", phase1: "var(--lc-phase1)", future: "var(--lc-future)", external: "var(--lc-external)", infrastructure: "var(--lc-infrastructure)" };
+  const LABEL: Record<string, string> = { existing: "Existing", phase1: "Phase 1", future: "Future", external: "External", infrastructure: "Infrastructure" };
+  const rowH = 54, w = 1000, top = 20;
+  const h = top * 2 + branch.nodes.length * rowH;
+  const cx = 150, cy = h / 2;
+  return (
+    <Svg w={w} h={h} label={`${branch.name} submap`} id={`submap-${branch.id}`}>
+      <rect x={30} y={cy - 34} width={240} height={68} rx={12} fill="color-mix(in srgb, var(--accent) 12%, var(--surface))" stroke="var(--accent)" strokeWidth={2} />
+      <text x={cx} y={cy - 4} textAnchor="middle" fontSize={18} fontWeight={700} fill="var(--text)">{branch.name}</text>
+      <text x={cx} y={cy + 18} textAnchor="middle" fontSize={11.5} fill="var(--text-3)">{branch.nodes.length} applications / services</text>
+      {branch.nodes.map((n, i) => {
+        const y = top + i * rowH;
+        const c = LC[n.lc];
         return (
-          <g>
-            <text x={x + 120} y={120} textAnchor="middle" fontSize={12.5} fontWeight={700} fill="var(--blue)">Independent apps (via launcher)</text>
-            {ext.map((a, k) => <Box key={a.name} x={x} y={134 + k * 28} w={240} h={22} title={a.name} tone={a.lifecycle === "external" ? "red" : a.lifecycle === "future" ? "violet" : "blue"} fs={11} dashed={!a.url} />)}
-            <Arrow d={`M${20 + colW},${150 + li * 40} C${x - 60},${150 + li * 40} ${x - 60},150 ${x - 4},146`} tone="blue" dashed />
+          <g key={n.name}>
+            <path d={`M270,${cy} C330,${cy} 330,${y + rowH / 2 - 3} 380,${y + rowH / 2 - 3}`} fill="none" stroke={c} strokeWidth={1.6} strokeOpacity={0.6} />
+            <rect x={380} y={y + 4} width={600} height={rowH - 14} rx={9} fill="var(--surface)" stroke={c} strokeWidth={1.6} strokeDasharray={n.lc === "future" ? "5 4" : undefined} />
+            <circle cx={398} cy={y + rowH / 2 - 3} r={6} fill={c} />
+            <text x={414} y={y + 22} fontSize={14} fontWeight={650} fill="var(--text)">{n.name}</text>
+            <text x={414} y={y + 38} fontSize={11.5} fill="var(--text-2)">{n.desc.length > 92 ? n.desc.slice(0, 91) + "…" : n.desc}</text>
+            <text x={968} y={y + 22} textAnchor="end" fontSize={10.5} fontWeight={700} fill={c}>{LABEL[n.lc]}</text>
           </g>
         );
-      })()}
+      })}
     </Svg>
   );
 }

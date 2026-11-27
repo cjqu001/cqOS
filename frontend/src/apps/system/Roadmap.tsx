@@ -9,8 +9,19 @@ const STATUS: Record<ItemStatus, { label: string; color: string; icon: string }>
   blocked: { label: "Blocked — needs input", color: "var(--red)", icon: "AlertTriangle" },
 };
 
+function wrap2(t: string, max: number): string[] {
+  if (t.length <= max) return [t];
+  const words = t.split(" ");
+  let a = "";
+  while (words.length && (a + " " + words[0]).trim().length <= max) a = (a + " " + words.shift()).trim();
+  let b = words.join(" ");
+  if (!a) { a = t.slice(0, max); b = t.slice(max); }
+  if (b.length > max) b = b.slice(0, max - 1) + "…";
+  return [a, b];
+}
+
 export function RoadmapDiagram() {
-  const rowH = 46, labelW = 300, w = 1500;
+  const rowH = 58, labelW = 300, w = 1700;
   const h = 40 + PHASES.length * rowH + 20;
   return (
     <svg viewBox={`0 0 ${w} ${h}`} data-diagram="roadmap" role="img" aria-label="Development roadmap" style={{ width: "100%", height: "auto", fontFamily: "var(--font)" }}>
@@ -30,7 +41,9 @@ export function RoadmapDiagram() {
               return (
                 <g key={k}>
                   <rect x={x} y={y + 2} width={cell - 6} height={rowH - 12} rx={6} fill={`color-mix(in srgb, ${c} 12%, var(--surface))`} stroke={c} strokeWidth={1.3} strokeDasharray={it.s === "planned" ? "4 3" : undefined} />
-                  <text x={x + 8} y={y + rowH / 2 + 1} fontSize={10.5} fill="var(--text)">{it.t.length > Math.floor(cell / 6.3) ? it.t.slice(0, Math.floor(cell / 6.3) - 1) + "…" : it.t}</text>
+                  {wrap2(it.t, Math.floor((cell - 14) / 6.2)).map((ln, j, arr) => (
+                    <text key={j} x={x + 8} y={y + rowH / 2 + (arr.length === 1 ? 1 : j === 0 ? -6 : 8)} fontSize={11} fill="var(--text)">{ln}</text>
+                  ))}
                 </g>
               );
             })}
