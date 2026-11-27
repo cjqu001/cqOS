@@ -1,0 +1,174 @@
+{
+  "model": "base.en",
+  "generated": "2026-11-27",
+  "results": [
+    {
+      "spoken": "Open my email",
+      "transcript": "Open my email",
+      "expected": "nav:/email",
+      "seconds": 40.77,
+      "device": "cpu"
+    },
+    {
+      "spoken": "Show my calendar",
+      "transcript": "Show my calendar",
+      "expected": "nav:/calendar",
+      "seconds": 0.46,
+      "device": "cpu"
+    },
+    {
+      "spoken": "Open my habit tracker",
+      "transcript": "Open my habit tracker",
+      "expected": "nav:/habits",
+      "seconds": 0.45,
+      "device": "cpu"
+    },
+    {
+      "spoken": "Show my tasks",
+      "transcript": "Show my tasks",
+      "expected": "nav:/tasks",
+      "seconds": 0.45,
+      "device": "cpu"
+    },
+    {
+      "spoken": "Show my projects",
+      "transcript": "Show my projects",
+      "expected": "nav:/projects",
+      "seconds": 0.46,
+      "device": "cpu"
+    },
+    {
+      "spoken": "Open my financial dashboard",
+      "transcript": "Open my financial dashboard.",
+      "expected": "nav:/finances",
+      "seconds": 0.46,
+      "device": "cpu"
+    },
+    {
+      "spoken": "Open Jellyfin",
+      "transcript": "Open Jellyfin",
+      "expected": "app:jellyfin",
+      "seconds": 0.45,
+      "device": "cpu"
+    },
+    {
+      "spoken": "Open my audiobook app",
+      "transcript": "Open my audiobook app",
+      "expected": "app:audiobooks",
+      "seconds": 0.46,
+      "device": "cpu"
+    },
+    {
+      "spoken": "Open my manga reader",
+      "transcript": "Open my manga reader",
+      "expected": "app:manga",
+      "seconds": 0.45,
+      "device": "cpu"
+    },
+    {
+      "spoken": "Open my book reader",
+      "transcript": "Open my book reader.",
+      "expected": "app:ebooks",
+      "seconds": 0.45,
+      "device": "cpu"
+    },
+    {
+      "spoken": "Open Zotero",
+      "transcript": "Open Zotero",
+      "expected": "nav:/zotero",
+      "seconds": 0.46,
+      "device": "cpu"
+    },
+    {
+      "spoken": "Open my research",
+      "transcript": "Open my research",
+      "expected": "nav:/research",
+      "seconds": 0.45,
+      "device": "cpu"
+    },
+    {
+      "spoken": "Open academic writing",
+      "transcript": "Open academic writing.",
+      "expected": "nav:/writing",
+      "seconds": 0.45,
+      "device": "cpu"
+    },
+    {
+      "spoken": "Show my files",
+      "transcript": "Show my files",
+      "expected": "nav:/files",
+      "seconds": 0.45,
+      "device": "cpu"
+    },
+    {
+      "spoken": "Open GitHub",
+      "transcript": "Open GitHub",
+      "expected": "app:github",
+      "seconds": 0.46,
+      "device": "cpu"
+    },
+    {
+      "spoken": "Open my blog",
+      "transcript": "Open my blog",
+      "expected": "nav:/blog",
+      "seconds": 0.45,
+      "device": "cpu"
+    },
+    {
+      "spoken": "Show my inbox",
+      "transcript": "Show my inbox",
+      "expected": "nav:/inbox",
+      "seconds": 0.45,
+      "device": "cpu"
+    },
+    {
+      "spoken": "Open my knowledge base",
+      "transcript": "Open my knowledge base.",
+      "expected": "nav:/knowledge",
+      "seconds": 0.45,
+      "device": "cpu"
+    },
+    {
+      "spoken": "Start my weekly review",
+      "transcript": "Start my weekly review.",
+      "expected": "nav:/review",
+      "seconds": 0.46,
+      "device": "cpu"
+    },
+    {
+      "spoken": "Show the ecosystem map",
+      "transcript": "Show the ecosystem map",
+      "expected": "nav:/map",
+      "seconds": 0.45,
+      "device": "cpu"
+    },
+    {
+      "spoken": "Go back",
+      "transcript": "Go back!",
+      "expected": "act:back",
+      "seconds": 0.45,
+      "device": "cpu"
+    },
+    {
+      "spoken": "Go home",
+      "transcript": "Go home!",
+      "expected": "nav:/",
+      "seconds": 0.47,
+      "device": "cpu"
+    },
+    {
+      "spoken": "What should I work on next",
+      "transcript": "What should I work on next?",
+      "expected": "act:engage",
+      "seconds": 0.47,
+      "device": "cpu"
+    },
+    {
+      "spoken": "Add task call the lab about the results",
+      "transcript": "Add task call the lab about the results.",
+      "expected": "act:capture",
+      "seconds": 0.46,
+      "device": "cpu"
+    }
+  ]
+}

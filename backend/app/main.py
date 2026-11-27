@@ -1,0 +1,140 @@
+"""CQ OS backend.
+
+A deliberately small FastAPI service (modular monolith):
+
+* ``/api/health``            – version + capability report
+* ``/api/state[/{key}]``     – JSON document store for CQ OS collections (SQLite)
+* ``/api/health/app``        – availability check for launcher apps (service indicators)
+* ``/api/voice/transcribe``  – local speech recognition with faster-whisper
+* ``/``                      – serves the built frontend (frontend/dist) when present
+
+Nothing here calls a commercial AI or cloud API. The frontend works without this
+service (browser storage only); the backend adds durable storage, LAN access,
+health checks and on-device speech recognition.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+from contextlib import asynccontextmanager
+from pathlib import Path
+from urllib.parse import urlparse
+
+import httpx
+from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+
+from . import storage, voice
+
+VERSION = "0.1.0"
+ROOT = Path(__file__).resolve().parents[2]
+DIST = Path(os.environ.get("CQOS_FRONTEND_DIST", ROOT / "frontend" / "dist"))
+KEY_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9_-]{0,63}$")
+MAX_DOC_BYTES = 5 * 1024 * 1024
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    storage.init()
+    yield
+
+
+app = FastAPI(title="CQ OS", version=VERSION, docs_url="/api/docs", openapi_url="/api/openapi.json", lifespan=lifespan)
+
+# The dev server (5173) and LAN devices may call the API directly.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[o for o in os.environ.get("CQOS_CORS", "http://localhost:5173,http://127.0.0.1:5173").split(",") if o],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+@app.get("/api/health")
+def health() -> dict:
+    return {
+        "status": "ok",
+        "version": VERSION,
+        "storage": {"engine": "sqlite", "path": str(storage.db_path())},
+        "whisper": voice.status(),
+    }
+
+
+@app.get("/api/state")
+def get_state() -> dict:
+    return storage.all_docs()
+
+
+@app.get("/api/state/{key}")
+def get_doc(key: str):
+    _check_key(key)
+    doc = storage.get(key)
+    if doc is None:
+        raise HTTPException(404, "not found")
+    return doc
+
+
+@app.put("/api/state/{key}")
+async def put_doc(key: str, request: Request) -> dict:
+    _check_key(key)
+    body = await request.body()
+    if len(body) > MAX_DOC_BYTES:
+        raise HTTPException(413, "document too large")
+    try:
+        value = await request.json()
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, "invalid JSON") from exc
+    storage.put(key, value)
+    return {"ok": True, "key": key}
+
+
+@app.delete("/api/state/{key}")
+def delete_doc(key: str) -> dict:
+    _check_key(key)
+    storage.delete(key)
+    return {"ok": True}
+
+
+def _check_key(key: str) -> None:
+    if not KEY_RE.match(key):
+        raise HTTPException(400, "invalid key")
+
+
+@app.get("/api/health/app")
+async def app_health(url: str = Query(..., max_length=2048)) -> dict:
+    """Is a launcher app reachable? Only http(s); a short timeout; never follows to other schemes."""
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        raise HTTPException(400, "only http(s) URLs can be checked")
+    try:
+        async with httpx.AsyncClient(timeout=3.0, follow_redirects=True, verify=False) as client:
+            r = await client.get(url)
+        return {"status": "up" if r.status_code < 500 else "down", "code": r.status_code}
+    except httpx.HTTPError:
+        return {"status": "down", "code": None}
+
+
+@app.post("/api/voice/transcribe")
+async def transcribe(audio: UploadFile = File(...), hints: str = Form("")) -> dict:
+    data = await audio.read()
+    if not data:
+        raise HTTPException(400, "empty audio")
+    if len(data) > 15 * 1024 * 1024:
+        raise HTTPException(413, "audio too long")
+    if not voice.available():
+        return JSONResponse({"error": "faster-whisper is not installed", "text": ""}, status_code=503)
+    return voice.transcribe_bytes(data, hints=hints)
+
+
+# --- Frontend -----------------------------------------------------------------
+if DIST.is_dir():
+    app.mount("/assets", StaticFiles(directory=DIST / "assets"), name="assets")
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def spa(path: str):
+        target = (DIST / path).resolve()
+        if path and target.is_file() and DIST.resolve() in target.parents:
+            return FileResponse(target)
+        return FileResponse(DIST / "index.html")

@@ -1,0 +1,3 @@
+# Optional: local speech recognition (MIT). Downloads an OpenAI Whisper model
+# (MIT licence) from Hugging Face on first use, then runs fully offline.
+faster-whisper>=1.0
