@@ -99,3 +99,27 @@ describe("email, calendar, briefing, search", () => {
     expect(new Set(r.map((x) => x.group)).size).toBeGreaterThan(2);
   });
 });
+
+describe("habit tracker feed (live adapter)", async () => {
+  const { liveToHabits, cellLabel } = await import("../core/habitFeed");
+  const rec = (over: Partial<import("../core/habitFeed").LiveHabitRecord> = {}) => ({
+    id: "ht-1", trackerId: 1, name: "pushup", unit: "count", target: 1, inputType: "number", color: "#123456",
+    values: { "2026-11-20": 5, "2026-11-21": 0, "2026-11-22": 0 }, missed: { "2026-11-22": true }, ...over,
+  });
+
+  it("marks a day done only when a positive value was logged and not missed", () => {
+    const [h] = liveToHabits([rec()]);
+    expect(h.source).toBe("live");
+    expect(h.log).toEqual({ "2026-11-20": true });
+  });
+
+  it("labels cells with the logged value, a check, zero, missed or blank", () => {
+    const [h] = liveToHabits([rec({ values: { a: 12, b: 1, c: 0, d: 0, e: 1500 }, missed: { d: true } })]);
+    expect(cellLabel(h, "a")).toEqual({ text: "12", tone: "on" });
+    expect(cellLabel(h, "b")).toEqual({ text: "✓", tone: "on" });
+    expect(cellLabel(h, "c")).toEqual({ text: "0", tone: "zero" });
+    expect(cellLabel(h, "d")).toEqual({ text: "–", tone: "missed" });
+    expect(cellLabel(h, "e").text).toBe("1.5k");
+    expect(cellLabel(h, "z")).toEqual({ text: "", tone: "empty" });
+  });
+});

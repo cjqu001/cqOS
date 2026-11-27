@@ -1,0 +1,121 @@
+// Habit Tracker adapter (read-only).
+// The user's own Habit Tracker stays the source of truth. When the CQ OS backend
+// is running and the "habits" launcher tile has a URL, the dashboard reads recent
+// days through GET /api/integrations/habits (the backend calls the tracker, which
+// sends no CORS headers). Nothing is copied into CQ OS storage; the feed lives in
+// memory only. Without the backend (public demo, offline) the mock habits are used
+// and labelled as mock.
+import { useEffect, useSyncExternalStore } from "react";
+import { apiBase, useBackend } from "./backend";
+import { store, useCollection } from "./store";
+import type { Habit } from "./types";
+
+export type HabitFeedState = "mock" | "loading" | "live" | "unavailable";
+
+export interface LiveHabitRecord {
+  id: string;
+  trackerId: number;
+  name: string;
+  unit: string;
+  target: number;
+  inputType: string;
+  color: string;
+  values: Record<string, number>;
+  missed: Record<string, boolean>;
+}
+
+export interface HabitFeed {
+  state: HabitFeedState;
+  habits: Habit[];
+  fetchedAt?: string;
+  error?: string;
+}
+
+const DAYS = 28;
+const REFRESH_MS = 5 * 60 * 1000;
+
+/** A day counts as done when something above zero was logged and it wasn't marked missed. */
+export function liveToHabits(records: LiveHabitRecord[]): Habit[] {
+  return records.map((r) => {
+    const log: Record<string, boolean> = {};
+    for (const [d, v] of Object.entries(r.values)) if (v > 0 && !r.missed[d]) log[d] = true;
+    return {
+      id: r.id, name: r.name, icon: r.inputType === "check" ? "CheckSquare" : "Activity", log,
+      targetPerWeek: 7, source: "live", values: r.values, missed: r.missed, unit: r.unit,
+      color: r.color, inputType: r.inputType, trackerId: r.trackerId,
+    };
+  });
+}
+
+/** What a live cell should show: a number for counted habits, ✓ for checkboxes, – for missed. */
+export function cellLabel(h: Habit, day: string): { text: string; tone: "on" | "zero" | "missed" | "empty" } {
+  if (h.missed?.[day]) return { text: "–", tone: "missed" };
+  const v = h.values?.[day];
+  if (v === undefined) return { text: "", tone: "empty" };
+  if (v <= 0) return { text: "0", tone: "zero" };
+  if (h.inputType === "check" || v === 1) return { text: "✓", tone: "on" };
+  return { text: v >= 1000 ? `${Math.round(v / 100) / 10}k` : String(v), tone: "on" };
+}
+
+// --- tiny external store so every widget shares one fetch -----------------------
+let feed: { state: Exclude<HabitFeedState, "mock">; records: LiveHabitRecord[]; fetchedAt?: string; error?: string } | null = null;
+let inflight: Promise<void> | null = null;
+let lastKey = "";
+const listeners = new Set<() => void>();
+const emit = () => listeners.forEach((l) => l());
+
+export async function refreshHabitFeed(): Promise<void> {
+  if (inflight) return inflight;
+  const profile = store.get("settings").habitProfile?.trim() || "CQ";
+  if (!feed) { feed = { state: "loading", records: [] }; emit(); }
+  inflight = (async () => {
+    try {
+      const res = await fetch(`${apiBase()}/api/integrations/habits?days=${DAYS}&profile=${encodeURIComponent(profile)}`);
+      const body = (await res.json()) as { source: string; habits: LiveHabitRecord[]; error?: string };
+      feed = res.ok && body.source === "live"
+        ? { state: "live", records: body.habits, fetchedAt: new Date().toISOString() }
+        : { state: "unavailable", records: [], error: body.source === "unconfigured" ? "No Habit Tracker URL set" : "Habit Tracker didn’t respond" };
+    } catch {
+      feed = { state: "unavailable", records: [], error: "CQ OS backend unreachable" };
+    } finally {
+      inflight = null;
+      emit();
+    }
+  })();
+  return inflight;
+}
+
+const cache = new WeakMap<LiveHabitRecord[], Habit[]>();
+function converted(records: LiveHabitRecord[]): Habit[] {
+  let out = cache.get(records);
+  if (!out) { out = liveToHabits(records); cache.set(records, out); }
+  return out;
+}
+
+function subscribe(l: () => void) { listeners.add(l); return () => { listeners.delete(l); }; }
+const snapshot = () => feed;
+
+/** Habits for the dashboard: live from the Habit Tracker when possible, mock otherwise. */
+export function useHabitFeed(): HabitFeed {
+  const backend = useBackend();
+  const [apps] = useCollection("apps");
+  const [mock] = useCollection("habits");
+  const url = apps.find((a) => a.id === "habits")?.url?.trim() ?? "";
+  const enabled = backend.ok && !!url;
+  const current = useSyncExternalStore(subscribe, snapshot, snapshot);
+
+  useEffect(() => {
+    if (!enabled) return;
+    const key = `${apiBase()}|${url}`;
+    if (key !== lastKey || !feed || feed.state === "unavailable") { lastKey = key; void refreshHabitFeed(); }
+    const t = setInterval(() => void refreshHabitFeed(), REFRESH_MS);
+    const onFocus = () => { if (feed?.fetchedAt && Date.now() - Date.parse(feed.fetchedAt) > 60_000) void refreshHabitFeed(); };
+    window.addEventListener("focus", onFocus);
+    return () => { clearInterval(t); window.removeEventListener("focus", onFocus); };
+  }, [enabled, url]);
+
+  if (!enabled || !current) return { state: "mock", habits: mock };
+  if (current.state === "live") return { state: "live", habits: converted(current.records), fetchedAt: current.fetchedAt };
+  if (current.state === "loading") return { state: "loading", habits: [] };
+  return { state: "unavailable", habits: mock, error: current.error };
+}

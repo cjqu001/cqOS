@@ -5,6 +5,7 @@ import { HabitWidget } from "../../components/HabitWidget";
 import { TaskRow, kindIcon } from "../../components/TaskRow";
 import { Avatars, Bar, DueBadge, Panel, SourceBadge } from "../../components/ui";
 import { buildBriefing } from "../../core/briefing";
+import { useHabitFeed } from "../../core/habitFeed";
 import { agoLabel, daysUntil, greeting, relativeLabel, timeLabel } from "../../core/dates";
 import { useOS } from "../../core/os";
 import { useCollection, useSettings } from "../../core/store";
@@ -17,7 +18,8 @@ export default function Today() {
   const [events] = useCollection("events");
   const [emails] = useCollection("emails");
   const [projects] = useCollection("projects");
-  const [habits] = useCollection("habits");
+  const habitFeed = useHabitFeed();
+  const habits = habitFeed.habits;
   const [apps] = useCollection("apps");
   const [files] = useCollection("files");
   const [refs] = useCollection("references");
@@ -66,9 +68,11 @@ export default function Today() {
       {/* Priority row: 1 Habits · 2 Work · 3 Important — order is fixed by design */}
       <div className="grid dash-priorities" style={{ marginBottom: "var(--gap)" }}>
         <Panel prio={1} title="Habits" to="/habits" id="p-habits"
-          actions={<><SourceBadge source="mock" />{habitApp?.url && <button className="icon-btn sm" onClick={() => os.openApp(habitApp)} title="Open habit tracker"><Icon name="ExternalLink" size={13} /></button>}</>}
-          footer={<><Icon name="Link2" size={12} />Habit Tracker adapter · mock data until the API/embed URL is set in <Link to="/launcher?configure=habits">Launcher</Link></>}>
-          <HabitWidget />
+          actions={<><SourceBadge source={habitFeed.state === "live" ? "live" : "mock"} />{habitApp?.url && <button className="icon-btn sm" onClick={() => os.openApp(habitApp)} title="Open habit tracker"><Icon name="ExternalLink" size={13} /></button>}</>}
+          footer={<HabitFooter feed={habitFeed} />}>
+          {habitFeed.state === "loading"
+            ? <div className="small muted">Reading your Habit Tracker…</div>
+            : <HabitWidget habits={habits} live={habitFeed.state === "live"} onOpen={habitApp?.url ? () => os.openApp(habitApp) : undefined} />}
         </Panel>
 
         <Panel prio={2} title={<>Work to do <span className="muted small">{work.length}</span></>} to="/tasks" id="p-work" flush
@@ -266,4 +270,14 @@ export default function Today() {
       </div>
     </div>
   );
+}
+
+function HabitFooter({ feed }: { feed: ReturnType<typeof useHabitFeed> }) {
+  if (feed.state === "live") {
+    const at = feed.fetchedAt ? new Date(feed.fetchedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
+    return <><Icon name="Link2" size={12} />Live from your Habit Tracker · read-only · updated {at}</>;
+  }
+  if (feed.state === "unavailable") return <><Icon name="AlertTriangle" size={12} />{feed.error} — showing mock habits · <Link to="/launcher?configure=habits">Check the launcher URL</Link></>;
+  if (feed.state === "loading") return <><Icon name="Link2" size={12} />Connecting to Habit Tracker…</>;
+  return <><Icon name="Link2" size={12} />Habit Tracker adapter · mock data until the backend runs and a URL is set in <Link to="/launcher?configure=habits">Launcher</Link></>;
 }

@@ -19,7 +19,7 @@ export interface EcoBranch {
 
 export const ECOSYSTEM: EcoBranch[] = [
   { id: "productivity", name: "Productivity", icon: "CheckCircle2", to: "/tasks", nodes: [
-    { name: "Habit Tracker", lc: "existing", desc: "Your existing web app. Dashboard priority 1; linked/embedded now, API adapter in Phase 2.", to: "/habits" },
+    { name: "Habit Tracker", lc: "existing", desc: "Your existing web app. Dashboard priority 1; linked, embedded and read live through the backend API adapter.", to: "/habits" },
     { name: "GTD Inbox & Tasks", lc: "phase1", desc: "Capture → clarify → organize → reflect → engage.", to: "/inbox" },
     { name: "Unified Calendar", lc: "phase1", desc: "Google + Outlook calendars (mock adapters), time blocking.", to: "/calendar" },
     { name: "Daily & Weekly Review", lc: "phase1", desc: "Guided reviews with live counts.", to: "/review" },

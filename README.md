@@ -35,7 +35,7 @@ CQ OS is one calm command center for a busy clinical, academic and personal life
 
 The Today screen always shows, in this order:
 
-1. **Habits** — from your existing habit tracker (mock adapter until connected)
+1. **Habits** — live from your existing habit tracker via a read-only API adapter (mock in the public demo)
 2. **Work that needs to be done** — next actions, deadlines, work commitments
 3. **Important things** — decisions, reminders, goals
 
@@ -106,7 +106,8 @@ More: [ARCHITECTURE.md](ARCHITECTURE.md) · [layers](docs/diagrams/layers.svg) �
 | Academic writing | 🟡 Prototype (sections, comments, versions, citations, Markdown export) |
 | Email, calendar, Zotero, Obsidian, GitHub, files | 🟠 **Mock integrations** — clearly labelled in the UI |
 | Backend (FastAPI + SQLite, health checks, transcription) | ✅ Working |
-| Tests | ✅ 99 frontend + 6 backend tests, run in CI |
+| Habit tracker | ✅ Live read-only adapter (dashboard + Habits page); logging stays in the tracker |
+| Tests | ✅ 101 frontend + 9 backend tests, run in CI |
 
 Details: [CHECKLIST.md](CHECKLIST.md) · [PROGRESS.md](PROGRESS.md) · [ROADMAP.md](ROADMAP.md) · [INTEGRATIONS.md](INTEGRATIONS.md)
 
@@ -114,7 +115,7 @@ Details: [CHECKLIST.md](CHECKLIST.md) · [PROGRESS.md](PROGRESS.md) · [ROADMAP.
 
 | Application | Where it lives | How CQ OS connects today |
 |---|---|---|
-| Habit tracker | Your existing web app | Launcher link + embed option; dashboard priority 1 (mock until URL/API set) |
+| Habit tracker | Your existing web app | Launcher link + embed; dashboard priority 1 reads it live (read-only) through the backend |
 | Financial dashboard | Your existing web app | Link only — never rebuilt |
 | Personal audiobook app | NAS | Launcher + voice |
 | Jellyfin | NAS | Launcher + voice + availability indicator |

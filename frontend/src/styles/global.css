@@ -302,6 +302,13 @@ kbd {
 .habit-cell.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .habit-cell.today { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent); }
 .habit-cell:hover { border-color: var(--accent); }
+/* live Habit Tracker cells: read-only, show the logged value */
+.habit-cell.live { cursor: default; font-size: 10px; font-weight: 650; font-variant-numeric: tabular-nums; color: var(--text-3, var(--muted)); }
+.habit-cell.live:hover { border-color: var(--border); }
+.habit-cell.live.t-on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.habit-cell.live.t-zero { color: var(--text-2, inherit); }
+.habit-cell.live.t-missed { background: color-mix(in srgb, var(--red) 12%, var(--surface-2)); border-color: color-mix(in srgb, var(--red) 35%, var(--border)); color: var(--red); }
+.habit-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
 
 /* launcher tiles */
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
@@ -497,3 +504,5 @@ kbd {
   .page-head .actions { margin-left: 0; }
 }
 @media (max-width: 900px) { .mobile-only { display: inline-grid !important; } }
+
+.link-btn { background: none; border: 0; padding: 0; color: var(--accent-text); cursor: pointer; font: inherit; text-decoration: underline; text-underline-offset: 2px; }

@@ -29,7 +29,7 @@ Every registered app already gets the voice command “open …” regardless of
 
 | Adapter | Today | Live implementation | Phase | Needs from you |
 |---|---|---|---|---|
-| Habit tracker | 🟠 Mock (synthetic habits) | Embed via URL now; REST adapter | 2 | App URL; API endpoints/auth if any |
+| Habit tracker | ✅ Live, read-only (backend `GET /api/integrations/habits` → tracker `GET /api/year/<y>?profile=`); mock in the public demo | Write-back (log from the dashboard / voice) | 2 | — (URL comes from the launcher tile, or `CQOS_HABITS_URL`) |
 | Financial dashboard | 🔵 Link | Optional read-only summary endpoint | 2 | App URL |
 | Google Calendar | 🟠 Mock | Calendar API (OAuth, your own Google Cloud client) or CalDAV/Radicale | 2 | Create OAuth client (free) |
 | Gmail | 🟠 Mock | Gmail API (OAuth) · IMAP fallback | 2 | Same OAuth client |

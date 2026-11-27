@@ -2,6 +2,10 @@
 
 All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/); versions follow SemVer.
 
+## [Unreleased]
+### Added
+- **Live Habit Tracker adapter (read-only).** Backend route `GET /api/integrations/habits?days=&profile=` reads the user's existing Habit Tracker (`/api/year/<y>`, GET only) using the URL from the launcher tile or `CQOS_HABITS_URL`. The dashboard's Habits panel and the Habits page show real daily totals, missed days and streaks with a `Live` badge; logging stays in the tracker. Falls back to labelled mock habits when the backend or tracker is unreachable (and always in the public demo). Nothing is copied into CQ OS storage.
+
 ## [0.1.0] — 2026-11-27 — Phase 1 prototype
 ### Added
 - Today dashboard with fixed priorities (habits → work → important), favorites strip, briefing, calendar, email, projects, waiting-for, deadlines, GTD inbox, recent documents, research activity, finance shortcut.

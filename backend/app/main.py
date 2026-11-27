@@ -5,6 +5,7 @@ A deliberately small FastAPI service (modular monolith):
 * ``/api/health``            – version + capability report
 * ``/api/state[/{key}]``     – JSON document store for CQ OS collections (SQLite)
 * ``/api/health/app``        – availability check for launcher apps (service indicators)
+* ``/api/integrations/habits`` – read-only view of the user's Habit Tracker
 * ``/api/voice/transcribe``  – local speech recognition with faster-whisper
 * ``/``                      – serves the built frontend (frontend/dist) when present
 
@@ -27,7 +28,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import storage, voice
+from . import habits, storage, voice
 
 VERSION = "0.1.0"
 ROOT = Path(__file__).resolve().parents[2]
@@ -114,6 +115,25 @@ async def app_health(url: str = Query(..., max_length=2048)) -> dict:
         return {"status": "up" if r.status_code < 500 else "down", "code": r.status_code}
     except httpx.HTTPError:
         return {"status": "down", "code": None}
+
+
+PROFILE_RE = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
+
+
+@app.get("/api/integrations/habits")
+async def habits_live(days: int = Query(14, ge=1, le=62), profile: str = Query("CQ", max_length=32)):
+    """Recent days from the user's Habit Tracker. Read-only: only GET requests are sent."""
+    if not PROFILE_RE.match(profile):
+        raise HTTPException(400, "invalid profile")
+    base = habits.tracker_url()
+    if not base:
+        return JSONResponse({"source": "unconfigured", "habits": []}, status_code=404)
+    if not habits.valid_base(base):
+        raise HTTPException(400, "habit tracker URL must be http(s)")
+    try:
+        return await habits.fetch(base, days, profile)
+    except (httpx.HTTPError, ValueError, KeyError) as exc:
+        return JSONResponse({"source": "unavailable", "error": type(exc).__name__, "habits": []}, status_code=502)
 
 
 @app.post("/api/voice/transcribe")

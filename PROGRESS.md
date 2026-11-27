@@ -36,7 +36,7 @@
 
 ## Next
 1. Fill in launcher URLs (10 minutes, no code).
-2. Habit tracker: enable “Embedded widget” if it allows framing; then build its API adapter.
+2. Habit tracker: ✅ read-only API adapter live on the dashboard (2026-11-27). Next: optional write-back so habits can be logged from the dashboard or by voice.
 3. Google Calendar + Gmail adapters (backend-held OAuth tokens).
 4. GPU Whisper (`pip install nvidia-cublas-cu12 nvidia-cudnn-cu12==9.*`), try `small.en`.
 5. Run at login / Docker compose on NAS; HTTPS via Cloudflare Tunnel or Tailscale for iPhone.

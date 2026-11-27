@@ -60,6 +60,13 @@ export interface Habit {
   log: Record<string, boolean>;
   targetPerWeek: number;
   source: Source;
+  /** Live Habit Tracker extras (absent for mock/local habits). */
+  values?: Record<string, number>;
+  missed?: Record<string, boolean>;
+  unit?: string;
+  color?: string;
+  inputType?: string;
+  trackerId?: number;
 }
 
 export type TaskStatus = "inbox" | "next" | "waiting" | "scheduled" | "someday" | "reference" | "done" | "trash";
@@ -262,6 +269,8 @@ export interface Settings {
   voiceFeedback: boolean;
   backendUrl: string;
   weekStartsMonday: boolean;
+  /** Habit Tracker profile to read (the tracker supports several people). */
+  habitProfile?: string;
 }
 
 export interface VoiceLogEntry {

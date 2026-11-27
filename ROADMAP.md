@@ -11,7 +11,7 @@ Legend: ✅ completed · 🟡 in progress · ⏳ planned · ⛔ blocked (needs y
 ✅ Dashboard (habits → work → important) · ✅ Customizable launcher · ✅ Existing-app shortcuts · ✅ GTD · ✅ Tasks · ✅ Project management prototype · ✅ Academic writing prototype · ✅ Functional voice navigation (local Whisper) · ✅ Mock integrations · ✅ Visual documentation & PDF design book · ✅ Interactive HTML demo · ✅ GitHub repo · ✅ Public demo publishing · 🟡 Live-microphone verification on your hardware
 
 ## Phase 2 — Daily organization
-⛔ Habit tracker integration (needs URL/API) · ⛔ Financial dashboard link (needs URL) · ⏳ Google Calendar · ⛔ Outlook calendars (institutional consent) · ⏳ Gmail · ⛔ Outlook email · ⏳ Functional project management (subtasks, recurring reviews) · ⏳ Daily/weekly reviews with history · ⏳ Registry improvements (health history, import from browser bookmarks)
+✅ Habit tracker integration (read-only API) · ⛔ Financial dashboard link (needs URL) · ⏳ Google Calendar · ⛔ Outlook calendars (institutional consent) · ⏳ Gmail · ⛔ Outlook email · ⏳ Functional project management (subtasks, recurring reviews) · ⏳ Daily/weekly reviews with history · ⏳ Registry improvements (health history, import from browser bookmarks)
 
 ## Phase 3 — Knowledge & research
 ⏳ Obsidian vault · ⏳ Zotero local/web API · ⏳ Academic PDF index · ⏳ Research database counts · ⏳ NAS read-only indexer · ⏳ File organization (opt-in) · ⏳ Universal search service · ⏳ Project-associated research information
