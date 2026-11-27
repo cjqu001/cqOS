@@ -1,0 +1,249 @@
+// Central command registry.
+// One set of actions is reachable from visual controls, the command palette,
+// keyboard shortcuts, voice, and (later) AI agents/MCP. Voice is just another
+// input that produces text; `interpret()` turns text into a command — no LLM or
+// cloud service needed.
+import type { AppEntry } from "./types";
+
+export interface CommandContext {
+  navigate: (to: string) => void;
+  back: () => void;
+  openApp: (app: AppEntry) => string;
+  capture: (text: string, kind?: "voice" | "thought") => void;
+  search: (q: string) => void;
+  speak?: (text: string) => void;
+}
+
+export interface Command {
+  id: string;
+  title: string;
+  group: "Navigate" | "Apps" | "Actions";
+  /** Target phrases, e.g. "calendar", "my schedule". Verbs are handled by the parser. */
+  phrases: string[];
+  icon?: string;
+  shortcut?: string; // e.g. "g c"
+  /** Optional regexes for commands that take an argument (named group `arg`). */
+  patterns?: RegExp[];
+  run: (ctx: CommandContext, arg?: string) => string;
+}
+
+export interface Interpretation {
+  command: Command;
+  arg?: string;
+  score: number;
+  normalized: string;
+}
+
+const WAKE = /^(hey |ok |okay )?(cq ?os|cq|see queue|seek you|computer)[, ]+/;
+const FILLERS = [
+  "please", "can you", "could you", "would you", "will you", "i want to", "i would like to", "i'd like to",
+  "id like to", "let's", "lets", "i need to", "for me", "right now", "now", "thanks", "thank you",
+];
+export const VERBS = [
+  "take me to", "navigate to", "bring up", "pull up", "switch to", "show me", "go to", "open up", "load up",
+  "open", "show", "launch", "start", "display", "view", "go", "run", "begin", "visit", "check",
+];
+const DETERMINERS = new Set(["my", "the", "a", "an", "our", "me", "to", "up"]);
+const TRAILING = new Set(["app", "application", "page", "view", "section", "screen", "tab", "please"]);
+
+export function normalize(text: string): string {
+  let s = text.toLowerCase()
+    .replace(/[’']/g, "'")
+    .replace(/[^a-z0-9' @-]+/g, " ")
+    .replace(/-/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  s = s.replace(WAKE, "");
+  for (const f of FILLERS) s = s.replace(new RegExp(`(^| )${f}( |$)`, "g"), " ").trim();
+  return s.replace(/\s+/g, " ").trim();
+}
+
+function stripVerb(s: string): { verb?: string; rest: string } {
+  for (const v of VERBS) {
+    if (s === v) return { verb: v, rest: "" };
+    if (s.startsWith(v + " ")) return { verb: v, rest: s.slice(v.length + 1) };
+  }
+  return { rest: s };
+}
+
+function core(s: string): string {
+  const words = s.split(" ").filter(Boolean);
+  while (words.length > 1 && DETERMINERS.has(words[0])) words.shift();
+  while (words.length > 1 && TRAILING.has(words[words.length - 1])) words.pop();
+  return words.join(" ");
+}
+
+export function levenshtein(a: string, b: string): number {
+  if (a === b) return 0;
+  const m = a.length, n = b.length;
+  if (!m) return n;
+  if (!n) return m;
+  let prev = Array.from({ length: n + 1 }, (_, j) => j);
+  for (let i = 1; i <= m; i++) {
+    const cur = [i];
+    for (let j = 1; j <= n; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    prev = cur;
+  }
+  return prev[n];
+}
+
+export function similarity(a: string, b: string): number {
+  const max = Math.max(a.length, b.length);
+  return max === 0 ? 1 : 1 - levenshtein(a, b) / max;
+}
+
+function scorePhrase(target: string, phrase: string): number {
+  const p = core(normalize(phrase));
+  if (!target || !p) return 0;
+  if (target === p) return 1;
+  const compact = (x: string) => x.replace(/ /g, "");
+  if (compact(target) === compact(p)) return 0.97; // "jelly fin" vs "jellyfin"
+  const tw = ` ${target} `, pw = ` ${p} `;
+  if (tw.includes(pw) || pw.includes(tw)) {
+    const ratio = Math.min(target.length, p.length) / Math.max(target.length, p.length);
+    return 0.6 + 0.3 * ratio;
+  }
+  const sim = similarity(compact(target), compact(p));
+  return sim >= 0.72 ? sim * 0.88 : 0;
+}
+
+/** Turn free text (typed or transcribed) into a command. Pure and deterministic. */
+export function interpret(text: string, commands: Command[]): Interpretation | null {
+  const normalized = normalize(text);
+  if (!normalized) return null;
+
+  // 1. Argument commands (capture, search…)
+  for (const c of commands) {
+    for (const re of c.patterns ?? []) {
+      const m = normalized.match(re);
+      if (m?.groups?.arg) return { command: c, arg: m.groups.arg.trim(), score: 1, normalized };
+    }
+  }
+
+  // 2. Fixed commands: compare the target (verb + determiners stripped) with phrases.
+  const { rest } = stripVerb(normalized);
+  const candidates = Array.from(new Set([core(rest), core(normalized)])).filter(Boolean);
+  let best: Interpretation | null = null;
+  commands.forEach((c, index) => {
+    for (const phrase of c.phrases) {
+      for (const target of candidates) {
+        // Earlier-registered commands (built-in navigation) win exact ties.
+        const s = scorePhrase(target, phrase) - index * 1e-6;
+        if (!best || s > best.score) best = { command: c, score: s, normalized };
+      }
+    }
+  });
+  const result = best as Interpretation | null;
+  return result && result.score >= 0.62 ? result : null;
+}
+
+// ---------------------------------------------------------------------------
+// Built-in commands
+
+export interface RouteDef {
+  path: string;
+  title: string;
+  icon: string;
+  phrases: string[];
+  shortcut?: string;
+  section: "Command center" | "Organize" | "Knowledge & research" | "Apps & media" | "System";
+}
+
+export const ROUTES: RouteDef[] = [
+  { path: "/", title: "Today", icon: "LayoutDashboard", section: "Command center", shortcut: "g h", phrases: ["home", "today", "dashboard", "start page", "main page", "command center"] },
+  { path: "/launcher", title: "App Launcher", icon: "LayoutGrid", section: "Command center", shortcut: "g l", phrases: ["launcher", "app launcher", "apps", "applications", "all apps"] },
+  { path: "/inbox", title: "GTD Inbox", icon: "Inbox", section: "Command center", shortcut: "g i", phrases: ["inbox", "gtd inbox", "gtd", "capture inbox", "in tray"] },
+  { path: "/voice", title: "Voice Assistant", icon: "Mic", section: "Command center", shortcut: "g v", phrases: ["voice", "voice assistant", "assistant", "voice commands"] },
+  { path: "/habits", title: "Habits", icon: "CheckCircle2", section: "Organize", phrases: ["habits", "habit tracker", "my habits"] },
+  { path: "/tasks", title: "Tasks", icon: "ListChecks", section: "Organize", shortcut: "g t", phrases: ["tasks", "task list", "to do list", "todo list", "to dos", "next actions", "todos"] },
+  { path: "/projects", title: "Projects", icon: "FolderKanban", section: "Organize", shortcut: "g p", phrases: ["projects", "project list", "project management", "project board"] },
+  { path: "/calendar", title: "Calendar", icon: "CalendarDays", section: "Organize", shortcut: "g c", phrases: ["calendar", "schedule", "agenda", "my schedule", "appointments"] },
+  { path: "/email", title: "Email", icon: "Mail", section: "Organize", shortcut: "g e", phrases: ["email", "emails", "mail", "e mail", "email inbox", "unified email"] },
+  { path: "/review", title: "Weekly Review", icon: "RotateCcw", section: "Organize", shortcut: "g w", phrases: ["weekly review", "review", "daily review", "my review"] },
+  { path: "/finances", title: "Finances", icon: "Wallet", section: "Organize", phrases: ["finances", "financial dashboard", "finance", "money", "budget", "finance dashboard"] },
+  { path: "/knowledge", title: "Knowledge Base", icon: "Gem", section: "Knowledge & research", shortcut: "g k", phrases: ["knowledge base", "knowledge", "notes", "my notes", "obsidian notes"] },
+  { path: "/research", title: "Research Hub", icon: "Microscope", section: "Knowledge & research", shortcut: "g r", phrases: ["research", "research hub", "my research", "literature"] },
+  { path: "/writing", title: "Academic Writing", icon: "PenLine", section: "Knowledge & research", phrases: ["academic writing", "writing", "manuscript", "manuscripts", "editor", "my manuscript"] },
+  { path: "/zotero", title: "Zotero", icon: "Library", section: "Knowledge & research", phrases: ["zotero", "references", "reference library", "citations", "zotero library"] },
+  { path: "/files", title: "Files & NAS", icon: "HardDrive", section: "Apps & media", shortcut: "g f", phrases: ["files", "my files", "file manager", "documents", "nas files", "file browser"] },
+  { path: "/media", title: "Media", icon: "Clapperboard", section: "Apps & media", shortcut: "g m", phrases: ["media", "media hub", "entertainment"] },
+  { path: "/github", title: "GitHub", icon: "Github", section: "Apps & media", phrases: ["github activity", "repositories", "repos", "code projects"] },
+  { path: "/blog", title: "Blog & Website", icon: "Newspaper", section: "Apps & media", phrases: ["blog", "my blog", "blog drafts", "publishing", "posts"] },
+  { path: "/map", title: "Ecosystem Map", icon: "Network", section: "System", phrases: ["ecosystem map", "ecosystem", "mind map", "map", "system map"] },
+  { path: "/architecture", title: "Architecture", icon: "Boxes", section: "System", phrases: ["architecture", "system architecture", "architecture diagram", "diagrams"] },
+  { path: "/roadmap", title: "Roadmap", icon: "Milestone", section: "System", phrases: ["roadmap", "development roadmap", "checklist", "development checklist"] },
+  { path: "/settings", title: "Settings", icon: "Settings", section: "System", shortcut: "g s", phrases: ["settings", "preferences", "configuration", "options"] },
+];
+
+export function buildCommands(apps: AppEntry[]): Command[] {
+  const nav: Command[] = ROUTES.map((r) => ({
+    id: `nav:${r.path}`,
+    title: r.title,
+    group: "Navigate",
+    icon: r.icon,
+    shortcut: r.shortcut,
+    phrases: r.phrases,
+    run: (ctx) => { ctx.navigate(r.path); return `Opened ${r.title}`; },
+  }));
+
+  const actions: Command[] = [
+    {
+      id: "act:back", title: "Go back", group: "Actions", icon: "ArrowLeft", phrases: ["back", "go back", "previous", "previous page"],
+      run: (ctx) => { ctx.back(); return "Went back"; },
+    },
+    {
+      id: "act:capture", title: "Quick capture to GTD inbox", group: "Actions", icon: "Plus", phrases: ["quick capture", "capture"],
+      patterns: [
+        /^(?:add|capture|create|new|make)(?: a| an)?(?: new)?(?: task| note| todo| to do| reminder| thought| idea)?(?: to(?: my)? inbox)?(?: to| that| saying| called|:)? (?<arg>.+)$/,
+        /^(?:remind me|reminder) (?:to )?(?<arg>.+)$/,
+        /^(?:note|jot down|write down) (?:that )?(?<arg>.+)$/,
+      ],
+      run: (ctx, arg) => {
+        if (!arg) { ctx.navigate("/inbox"); return "Opened GTD inbox"; }
+        ctx.capture(arg, "voice");
+        return `Captured to inbox: “${arg}”`;
+      },
+    },
+    {
+      id: "act:search", title: "Search everything", group: "Actions", icon: "Search", phrases: ["search", "universal search"],
+      patterns: [/^(?:search|find|look up|lookup|search for|find me)(?: for)? (?<arg>.+)$/],
+      run: (ctx, arg) => { ctx.search(arg ?? ""); return arg ? `Searching for “${arg}”` : "Opened search"; },
+    },
+    {
+      id: "act:engage", title: "What should I work on next?", group: "Actions", icon: "Compass",
+      phrases: ["what should i work on next", "what should i work on", "what's next", "whats next", "next action", "what next", "engage"],
+      run: (ctx) => { ctx.navigate("/tasks?view=engage"); return "Showing suggested next actions"; },
+    },
+    {
+      id: "act:waiting", title: "What am I waiting on?", group: "Actions", icon: "Hourglass",
+      phrases: ["what am i waiting on", "what am i waiting for", "waiting for", "waiting on", "waiting list"],
+      run: (ctx) => { ctx.navigate("/tasks?view=waiting"); return "Showing waiting-for list"; },
+    },
+    {
+      id: "act:briefing", title: "Start my day (briefing)", group: "Actions", icon: "Sunrise",
+      phrases: ["start my day", "morning briefing", "briefing", "daily briefing", "read me my schedule", "read my schedule"],
+      run: (ctx) => { ctx.navigate("/?briefing=1"); return "Opened today's briefing"; },
+    },
+    {
+      id: "act:daily-review", title: "Start daily review", group: "Actions", icon: "Sun",
+      phrases: ["daily review", "start daily review"],
+      run: (ctx) => { ctx.navigate("/review?mode=daily"); return "Started daily review"; },
+    },
+  ];
+
+  const appCommands: Command[] = [...apps]
+    .sort((a, b) => a.order - b.order)
+    .map((a) => ({
+      id: `app:${a.id}`,
+      title: `Open ${a.name}`,
+      group: "Apps" as const,
+      icon: a.icon,
+      phrases: [a.name, ...a.aliases],
+      run: (ctx: CommandContext) => ctx.openApp(a),
+    }));
+
+  // Order matters for ties: navigation, then actions, then registry apps.
+  return [...nav, ...actions, ...appCommands];
+}

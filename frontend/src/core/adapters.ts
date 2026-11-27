@@ -1,0 +1,37 @@
+// Integration adapter contract. Every outside system is reached through an
+// adapter with the same shape so mock and live implementations are swappable
+// and the rest of CQ OS never imports a vendor SDK directly.
+
+export type AdapterMode = "mock" | "link" | "live";
+
+export interface Adapter<T> {
+  id: string;
+  /** Returns records from the source of truth (never copied permanently). */
+  list(): Promise<T[]>;
+  /** Optional health check for the dashboard availability indicator. */
+  status?(): Promise<"connected" | "unavailable" | "unconfigured">;
+}
+
+export interface AdapterInfo {
+  id: string;
+  name: string;
+  icon: string;
+  mode: AdapterMode;
+  phase: number;
+  live: string; // how the live implementation will work
+}
+
+export const ADAPTERS: AdapterInfo[] = [
+  { id: "habits", name: "Habit Tracker", icon: "CheckCircle2", mode: "mock", phase: 2, live: "Embed via URL now; REST adapter once its API endpoint is known." },
+  { id: "finance", name: "Financial Dashboard", icon: "Wallet", mode: "link", phase: 2, live: "Link only by design; optional read-only summary endpoint." },
+  { id: "google-calendar", name: "Google Calendar", icon: "CalendarDays", mode: "mock", phase: 2, live: "Google Calendar API (OAuth, your own client ID) or CalDAV/Radicale." },
+  { id: "gmail", name: "Gmail", icon: "Inbox", mode: "mock", phase: 2, live: "Gmail API (OAuth) — read, label, archive; IMAP as fallback." },
+  { id: "outlook", name: "Outlook × 5 (mail + calendar)", icon: "Mail", mode: "mock", phase: 2, live: "Microsoft Graph per account; institutional tenants may need IT consent." },
+  { id: "zotero", name: "Zotero", icon: "Library", mode: "mock", phase: 3, live: "Zotero desktop local API (localhost:23119) or Web API key." },
+  { id: "obsidian", name: "Obsidian vault", icon: "Gem", mode: "mock", phase: 3, live: "Read Markdown files directly from the vault folder on disk/NAS." },
+  { id: "nas", name: "NAS files", icon: "HardDrive", mode: "mock", phase: 3, live: "Read-only indexer over SMB/NFS mount or WebDAV." },
+  { id: "github", name: "GitHub", icon: "Github", mode: "mock", phase: 2, live: "GitHub REST API with a fine-grained read-only token." },
+  { id: "jellyfin", name: "Jellyfin", icon: "Clapperboard", mode: "link", phase: 8, live: "Jellyfin REST API for ‘continue watching’." },
+  { id: "whisper", name: "Local speech (faster-whisper)", icon: "Mic", mode: "live", phase: 1, live: "Runs in the CQ OS backend on your GPU/CPU." },
+  { id: "ollama", name: "Local LLM (Ollama)", icon: "Brain", mode: "mock", phase: 6, live: "Ollama HTTP API on localhost:11434." },
+];
