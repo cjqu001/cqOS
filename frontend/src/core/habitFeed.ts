@@ -119,3 +119,51 @@ export function useHabitFeed(): HabitFeed {
   if (current.state === "loading") return { state: "loading", habits: [] };
   return { state: "unavailable", habits: mock, error: current.error };
 }
+
+// --- writing: log / miss / clear one day ------------------------------------------
+export type HabitEdit = { value: number } | { missed: true } | { clear: true };
+
+export function applyEdit(r: LiveHabitRecord, day: string, edit: HabitEdit): LiveHabitRecord {
+  const values = { ...r.values };
+  const missed = { ...r.missed };
+  delete values[day];
+  delete missed[day];
+  if ("value" in edit) values[day] = edit.value;
+  if ("missed" in edit) { values[day] = 0; missed[day] = true; }
+  return { ...r, values, missed };
+}
+
+/** Sends one edit to the tracker. The dashboard updates at once and rolls back on failure. */
+export async function logHabit(trackerId: number, day: string, edit: HabitEdit): Promise<{ ok: boolean; error?: string }> {
+  const before = feed;
+  if (feed?.state === "live") {
+    feed = { ...feed, records: feed.records.map((r) => (r.trackerId === trackerId ? applyEdit(r, day, edit) : r)) };
+    emit();
+  }
+  try {
+    const res = await fetch(`${apiBase()}/api/integrations/habits/day`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ habitId: trackerId, date: day, ...edit }),
+    });
+    const body = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; detail?: string };
+    if (!res.ok || body.ok === false) throw new Error(body.error ?? body.detail ?? `HTTP ${res.status}`);
+    return { ok: true };
+  } catch (e) {
+    feed = before;
+    emit();
+    return { ok: false, error: e instanceof Error ? e.message : "Habit Tracker unreachable" };
+  }
+}
+
+/** Checkbox habits cycle like the tracker's own grid: blank → ✓ → missed → blank. */
+export function nextCheckEdit(h: Habit, day: string): HabitEdit {
+  if (h.missed?.[day]) return { clear: true };
+  if ((h.values?.[day] ?? 0) > 0) return { missed: true };
+  return { value: 1 };
+}
+
+/** The live habits currently loaded (for voice commands). Empty when not connected. */
+export function liveHabits(): Habit[] {
+  return feed?.state === "live" ? converted(feed.records) : [];
+}

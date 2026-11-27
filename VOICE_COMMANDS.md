@@ -49,6 +49,7 @@ Actions:
 | Phrase | Does |
 |---|---|
 | “add task …”, “add a task to …”, “capture …”, “new idea …”, “remind me to …”, “note that …” | Captures to the GTD inbox |
+| “log pushups 10”, “log 5 pullups”, “mark multivitamins done”, “I did twenty glute squeezes yesterday”, “mark sprints missed”, “clear pushups” | Logs, marks missed or clears today (or yesterday) in your Habit Tracker. Names match loosely (plurals, abbreviations like “glute sqz”). Counted habits need a number; checkbox habits don’t. Needs the backend + tracker URL. |
 | “search for …”, “find …”, “look up …” | Universal search |
 | “what should I work on next?” | Engage view |
 | “what am I waiting on?” | Waiting-for list |

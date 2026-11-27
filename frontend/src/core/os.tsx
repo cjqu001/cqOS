@@ -6,6 +6,8 @@ import { uid } from "./dates";
 import { store, useCollection, useSettings } from "./store";
 import type { AppEntry, Task } from "./types";
 import { useBackend } from "./backend";
+import { liveHabits, logHabit } from "./habitFeed";
+import { describeEdit, parseHabitLog, resolveHabitLog } from "./habitVoice";
 import { engines, listen, pickEngine, speak, type EngineInfo, type Listening } from "./voice";
 
 export interface Toast { id: string; text: string; action?: { label: string; run: () => void } }
@@ -106,7 +108,20 @@ export function OSProvider({ children }: { children: ReactNode }) {
     capture: (text: string, kind?: "voice" | "thought") => capture(text, kind),
     search: (q: string) => setPalette({ open: true, query: q }),
     speak: settings.voiceFeedback ? speak : undefined,
-  }), [navigate, openApp, capture, settings.voiceFeedback]);
+    logHabit: (arg: string) => {
+      const habits = liveHabits();
+      if (!habits.length) return "Habit logging needs your Habit Tracker connected (backend running + URL in the launcher)";
+      const parsed = parseHabitLog(arg);
+      if (!parsed) return "Which habit? Try “log pushups 10” or “mark multivitamins done”.";
+      const r = resolveHabitLog(parsed, habits);
+      if ("error" in r) return r.error;
+      const msg = describeEdit(r.habit, parsed.day, r.edit);
+      void logHabit(r.habit.trackerId!, parsed.day, r.edit).then((res) => {
+        if (!res.ok) toast(`Couldn’t save to Habit Tracker: ${res.error}`);
+      });
+      return msg;
+    },
+  }), [navigate, openApp, capture, settings.voiceFeedback, toast]);
 
   const runCommand = useCallback((c: Command, arg?: string) => c.run(ctx, arg), [ctx]);
 

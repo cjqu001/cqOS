@@ -5,7 +5,7 @@ A deliberately small FastAPI service (modular monolith):
 * ``/api/health``            – version + capability report
 * ``/api/state[/{key}]``     – JSON document store for CQ OS collections (SQLite)
 * ``/api/health/app``        – availability check for launcher apps (service indicators)
-* ``/api/integrations/habits`` – read-only view of the user's Habit Tracker
+* ``/api/integrations/habits`` – the user's Habit Tracker (read; POST ``/day`` to log one day)
 * ``/api/voice/transcribe``  – local speech recognition with faster-whisper
 * ``/``                      – serves the built frontend (frontend/dist) when present
 
@@ -134,6 +134,27 @@ async def habits_live(days: int = Query(14, ge=1, le=62), profile: str = Query("
         return await habits.fetch(base, days, profile)
     except (httpx.HTTPError, ValueError, KeyError) as exc:
         return JSONResponse({"source": "unavailable", "error": type(exc).__name__, "habits": []}, status_code=502)
+
+
+@app.post("/api/integrations/habits/day")
+async def habits_set_day(request: Request):
+    """Log, mark missed or clear one habit on one day — forwarded to the tracker's own /api/day."""
+    try:
+        body = await request.json()
+        payload = habits.day_payload(body if isinstance(body, dict) else {})
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except Exception as exc:  # noqa: BLE001 - malformed JSON
+        raise HTTPException(400, "invalid JSON") from exc
+    base = habits.tracker_url()
+    if not base:
+        return JSONResponse({"error": "No Habit Tracker URL set"}, status_code=404)
+    if not habits.valid_base(base):
+        raise HTTPException(400, "habit tracker URL must be http(s)")
+    try:
+        return {"ok": True, **(await habits.set_day(base, payload))}
+    except (httpx.HTTPError, ValueError) as exc:
+        return JSONResponse({"ok": False, "error": f"Habit Tracker didn’t accept it ({type(exc).__name__})"}, status_code=502)
 
 
 @app.post("/api/voice/transcribe")

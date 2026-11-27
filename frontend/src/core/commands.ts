@@ -12,6 +12,8 @@ export interface CommandContext {
   capture: (text: string, kind?: "voice" | "thought") => void;
   search: (q: string) => void;
   speak?: (text: string) => void;
+  /** Log a habit in the user's Habit Tracker; returns the spoken/shown result. */
+  logHabit?: (arg: string) => string;
 }
 
 export interface Command {
@@ -192,6 +194,14 @@ export function buildCommands(apps: AppEntry[]): Command[] {
     {
       id: "act:back", title: "Go back", group: "Actions", icon: "ArrowLeft", phrases: ["back", "go back", "previous", "previous page"],
       run: (ctx) => { ctx.back(); return "Went back"; },
+    },
+    {
+      id: "act:log-habit", title: "Log a habit", group: "Actions", icon: "CheckCircle2", phrases: ["log a habit", "log habit"],
+      patterns: [/^(?:log|mark|record|track|tick off|tick|i did|i've done|ive done|did)(?: my)? (?<arg>.+)$/],
+      run: (ctx, arg) => {
+        if (!arg || !ctx.logHabit) { ctx.navigate("/habits"); return "Opened habits"; }
+        return ctx.logHabit(arg);
+      },
     },
     {
       id: "act:capture", title: "Quick capture to GTD inbox", group: "Actions", icon: "Plus", phrases: ["quick capture", "capture"],

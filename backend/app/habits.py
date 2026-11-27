@@ -1,10 +1,11 @@
-"""Habit Tracker adapter (read-only).
+"""Habit Tracker adapter.
 
 The user's self-hosted Habit Tracker (Flask + SQLite) stays the source of truth.
-CQ OS never touches its database or code: it only calls the tracker's own
-``GET /api/year/<year>?profile=`` endpoint and reshapes the answer for the
-dashboard. The browser can't call the tracker directly (no CORS headers), so
-the request goes through this backend.
+CQ OS never touches its database or code: it only calls the tracker's own API —
+``GET /api/year/<year>?profile=`` to read, and ``POST /api/day`` (the same call the
+tracker's grid makes) to set, mark missed or clear one habit on one day.
+The browser can't call the tracker directly (no CORS headers), so requests
+go through this backend.
 
 Where the tracker lives is taken, in order, from:
 1. ``CQOS_HABITS_URL`` (environment / .env)
@@ -13,7 +14,9 @@ Where the tracker lives is taken, in order, from:
 
 from __future__ import annotations
 
+import math
 import os
+import re
 from datetime import date, timedelta
 from typing import Any
 from urllib.parse import urlparse
@@ -95,3 +98,54 @@ async def fetch(base: str, days: int, profile: str, client: httpx.AsyncClient | 
         if own:
             await client.aclose()
     return {"source": "live", "profile": profile, "dates": dates, "habits": normalize(payloads, dates)}
+
+
+DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def day_payload(body: dict[str, Any]) -> dict[str, Any]:
+    """Validate a dashboard edit and turn it into the tracker's ``/api/day`` body.
+
+    Exactly one of: a numeric ``value``, ``missed: true`` or ``clear: true``.
+    Raises ``ValueError`` with a user-readable message otherwise.
+    """
+    try:
+        habit_id = int(body.get("habitId"))
+    except (TypeError, ValueError):
+        raise ValueError("habitId must be an integer") from None
+    if habit_id <= 0:
+        raise ValueError("habitId must be positive")
+    day = str(body.get("date") or date.today().isoformat())
+    if not DATE_RE.match(day):
+        raise ValueError("date must be YYYY-MM-DD")
+    d = date.fromisoformat(day)
+    if abs((d - date.today()).days) > 400:
+        raise ValueError("date is too far from today")
+    missed, clear = body.get("missed") is True, body.get("clear") is True
+    value = body.get("value")
+    if missed + clear + (value is not None) != 1:
+        raise ValueError("send exactly one of value, missed or clear")
+    out: dict[str, Any] = {"habit_id": habit_id, "date": day}
+    if missed:
+        out["missed"] = True
+    elif clear:
+        out["clear"] = True
+    else:
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+            raise ValueError("value must be a number")
+        if not 0 <= value <= 100000:
+            raise ValueError("value must be between 0 and 100000")
+        out["value"] = value
+    return out
+
+
+async def set_day(base: str, payload: dict[str, Any], client: httpx.AsyncClient | None = None) -> dict[str, Any]:
+    own = client is None
+    client = client or httpx.AsyncClient(timeout=5.0, follow_redirects=False)
+    try:
+        r = await client.post(f"{base}/api/day", json=payload)
+        r.raise_for_status()
+        return r.json()
+    finally:
+        if own:
+            await client.aclose()

@@ -305,6 +305,10 @@ kbd {
 /* live Habit Tracker cells: read-only, show the logged value */
 .habit-cell.live { cursor: default; font-size: 10px; font-weight: 650; font-variant-numeric: tabular-nums; color: var(--text-3, var(--muted)); }
 .habit-cell.live:hover { border-color: var(--border); }
+.habit-cell.live.editable { cursor: pointer; }
+.habit-cell.live.editable:hover { border-color: var(--accent); }
+.habit-cell.live.editable:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.habit-editor { box-sizing: border-box; position: fixed; z-index: 60; padding: 10px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface); box-shadow: 0 8px 28px rgb(0 0 0 / 0.18); }
 .habit-cell.live.t-on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .habit-cell.live.t-zero { color: var(--text-2, inherit); }
 .habit-cell.live.t-missed { background: color-mix(in srgb, var(--red) 12%, var(--surface-2)); border-color: color-mix(in srgb, var(--red) 35%, var(--border)); color: var(--red); }

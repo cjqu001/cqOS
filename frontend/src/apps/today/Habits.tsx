@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { Icon } from "../../components/Icon";
-import { HabitWidget, LiveCell, streak, toggleHabit } from "../../components/HabitWidget";
+import { HabitWidget, LiveCell, streak, toggleHabit, useHabitEditor } from "../../components/HabitWidget";
 import { MockBanner, PageHead, Panel, SourceBadge } from "../../components/ui";
 import { useHabitFeed } from "../../core/habitFeed";
 import { isoDate, lastNDays, parseDate } from "../../core/dates";
@@ -22,6 +22,7 @@ export function Habits() {
   const feed = useHabitFeed();
   const live = feed.state === "live";
   const habits = feed.habits;
+  const editor = useHabitEditor();
   const [apps] = useCollection("apps");
   const app = apps.find((a) => a.id === "habits");
   const days = lastNDays(28);
@@ -35,7 +36,7 @@ export function Habits() {
           {!live && <div style={{ marginBottom: 12 }}><MockBanner>{feed.state === "unavailable" ? `${feed.error}. Showing synthetic habits you can tick until it’s reachable.` : "Mock adapter — your existing Habit Tracker isn’t connected yet. Set its URL in the Launcher and run the CQ OS backend; until then these are synthetic habits you can tick."}</MockBanner></div>}
           <div className="grid main-side" style={{ marginBottom: 12 }}>
             <Panel title="Last 4 weeks" icon="Activity" actions={<SourceBadge source={live ? "live" : "mock"} />}
-              footer={live ? <>Read-only view of your Habit Tracker · numbers are daily totals · – = marked missed · log entries in the tracker itself</> : undefined}>
+              footer={live ? <>Live from your Habit Tracker · numbers are daily totals · – = marked missed · click a square to log, mark missed or clear</> : undefined}>
               <div style={{ overflowX: "auto" }}>
                 <table style={{ borderCollapse: "separate", borderSpacing: 3 }}>
                   <thead><tr><th />{days.map((d) => <th key={d} className="tiny muted" style={{ fontWeight: d === today ? 700 : 500, width: 22 }}>{parseDate(d).getDate()}</th>)}<th className="tiny muted">Streak</th></tr></thead>
@@ -44,7 +45,7 @@ export function Habits() {
                       <tr key={h.id}>
                         <td className="small" style={{ paddingRight: 10, whiteSpace: "nowrap" }}><span className="row">{live && h.color ? <i className="habit-dot" style={{ background: h.color }} /> : <Icon name={h.icon} size={14} className="muted" />}{h.name}</span></td>
                         {days.map((d) => (
-                          <td key={d}>{live ? <LiveCell h={h} d={d} today={today} size={20} /> : <button className={`habit-cell ${h.log[d] ? "on" : ""} ${d === today ? "today" : ""}`} style={{ width: 20, height: 20 }} onClick={() => toggleHabit(h.id, d)} aria-label={`${h.name} ${d}`} aria-pressed={!!h.log[d]}><Icon name="Check" size={10} strokeWidth={3} /></button>}</td>
+                          <td key={d}>{live ? <LiveCell h={h} d={d} today={today} size={20} onEdit={editor.open} /> : <button className={`habit-cell ${h.log[d] ? "on" : ""} ${d === today ? "today" : ""}`} style={{ width: 20, height: 20 }} onClick={() => toggleHabit(h.id, d)} aria-label={`${h.name} ${d}`} aria-pressed={!!h.log[d]}><Icon name="Check" size={10} strokeWidth={3} /></button>}</td>
                         ))}
                         <td className="num small" style={{ paddingLeft: 8, fontWeight: 600 }}>{streak(h)}d</td>
                       </tr>
@@ -54,6 +55,7 @@ export function Habits() {
               </div>
             </Panel>
             <Panel title="This week" icon="CheckCircle2"><HabitWidget habits={habits} live={live} /></Panel>
+            {editor.node}
           </div>
         </>
       )}
@@ -63,11 +65,11 @@ export function Habits() {
           <ol className="small dim" style={{ margin: 0, paddingLeft: 18, lineHeight: 1.7 }}>
             <li><b>Level 1 — link:</b> set the Habit Tracker URL in the launcher.</li>
             <li><b>Level 2 — embed:</b> tick “Embedded widget” if the app allows framing.</li>
-            <li><b>Level 3 — API widget:</b> {live ? <>✅ connected — read-only via the CQ OS backend.</> : <>read-only REST adapter; needs the backend running and the URL set.</>}</li>
-            <li><b>Level 5 — voice:</b> “mark meditate done”.</li>
+            <li><b>Level 3 — API widget:</b> {live ? <>✅ connected through the CQ OS backend — read and log.</> : <>read-only REST adapter; needs the backend running and the URL set.</>}</li>
+            <li><b>Level 5 — voice:</b> {live ? "✅ " : ""}“log pushups 10”, “mark multivitamins done”, “mark sprints missed yesterday”.</li>
           </ol>
         </Panel>
-        <Panel title="Source of truth" icon="Database"><p className="small dim">Your Habit Tracker remains the source of truth. CQ OS reads through the backend adapter (GET requests only) and keeps the result in memory — it does not copy habits into its own database.</p></Panel>
+        <Panel title="Source of truth" icon="Database"><p className="small dim">Your Habit Tracker remains the source of truth. CQ OS reads and logs through the tracker’s own API via the backend adapter and keeps nothing itself — it does not copy habits into its own database.</p></Panel>
         <Panel title="Separation from tasks" icon="Layers"><p className="small dim">GTD keeps recurring habits out of the next-actions list so daily repetition doesn’t bury one-off work.</p></Panel>
       </div>
     </div>

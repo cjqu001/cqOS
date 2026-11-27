@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/); ve
 
 ## [Unreleased]
 ### Added
+- **Log habits from CQ OS.** Click a square on the dashboard or Habits page: checkbox habits cycle ✓ → missed → blank like the tracker's own grid; counted habits open a small editor (value · Missed · Clear). Voice/palette: “log pushups 10”, “mark multivitamins done”, “I did twenty glute squeezes yesterday”, “mark sprints missed”. Writes go through `POST /api/integrations/habits/day` to the tracker's own `/api/day`; the dashboard updates immediately and rolls back if the tracker refuses. Tested against a copy of the tracker and its database, never the live one.
 - **Live Habit Tracker adapter (read-only).** Backend route `GET /api/integrations/habits?days=&profile=` reads the user's existing Habit Tracker (`/api/year/<y>`, GET only) using the URL from the launcher tile or `CQOS_HABITS_URL`. The dashboard's Habits panel and the Habits page show real daily totals, missed days and streaks with a `Live` badge; logging stays in the tracker. Falls back to labelled mock habits when the backend or tracker is unreachable (and always in the public demo). Nothing is copied into CQ OS storage.
 
 ## [0.1.0] — 2026-11-27 — Phase 1 prototype

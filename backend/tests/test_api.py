@@ -107,3 +107,46 @@ def test_habits_reads_url_from_launcher_and_only_gets(client, monkeypatch):
     assert all(m == "GET" for m, _ in seen)
     assert seen[0][1].startswith("http://tracker.test:5055/api/year/") and "profile=CQ" in seen[0][1]
     assert client.get("/api/integrations/habits?profile=../x").status_code == 400
+
+
+def test_habits_day_payload_validation():
+    from datetime import date
+
+    import pytest as _pt
+
+    from backend.app import habits
+
+    today = date.today().isoformat()
+    assert habits.day_payload({"habitId": 8, "value": 5}) == {"habit_id": 8, "date": today, "value": 5}
+    assert habits.day_payload({"habitId": "8", "date": today, "missed": True}) == {"habit_id": 8, "date": today, "missed": True}
+    assert habits.day_payload({"habitId": 8, "clear": True})["clear"] is True
+    for bad in [{"habitId": 8}, {"habitId": 8, "value": 1, "missed": True}, {"habitId": "x", "value": 1},
+                {"habitId": 8, "value": True}, {"habitId": 8, "value": -1}, {"habitId": 8, "value": 1, "date": "2026/1/1"},
+                {"habitId": 8, "value": 1, "date": "1990-01-01"}, {"habitId": 0, "value": 1}]:
+        with _pt.raises(ValueError):
+            habits.day_payload(bad)
+
+
+def test_habits_day_forwards_to_tracker(client, monkeypatch):
+    import json as _json
+
+    import httpx
+
+    from backend.app import habits
+
+    monkeypatch.delenv("CQOS_HABITS_URL", raising=False)
+    client.put("/api/state/apps", json=[{"id": "habits", "url": "http://tracker.test:5055"}])
+    seen = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append((request.method, str(request.url), _json.loads(request.content)))
+        return httpx.Response(200, json={"date": "x", "day_total": 5, "state": "logged"})
+
+    real = httpx.AsyncClient
+    monkeypatch.setattr(habits.httpx, "AsyncClient", lambda **kw: real(transport=httpx.MockTransport(handler)))
+    r = client.post("/api/integrations/habits/day", json={"habitId": 8, "value": 5})
+    assert r.status_code == 200 and r.json()["state"] == "logged"
+    assert seen[0][0] == "POST" and seen[0][1] == "http://tracker.test:5055/api/day"
+    assert seen[0][2]["habit_id"] == 8 and seen[0][2]["value"] == 5
+    assert client.post("/api/integrations/habits/day", json={"habitId": 8}).status_code == 400
+    assert len(seen) == 1  # invalid requests never reach the tracker

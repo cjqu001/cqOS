@@ -62,7 +62,7 @@ Updated continuously. An item is ticked only when it has been built **and** veri
 ## Phase 2 — next
 - [ ] Enter real URLs for self-hosted apps (you)
 - [x] Habit tracker embed → API adapter (read-only)
-- [ ] Habit tracker write-back (log from dashboard / voice)
+- [x] Habit tracker write-back (log from dashboard / voice)
 - [ ] Google OAuth client → Calendar + Gmail adapters
 - [ ] Microsoft Graph app registration (check institutional policy)
 - [ ] GPU Whisper (CUDA runtime wheels)
