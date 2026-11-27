@@ -1,0 +1,42 @@
+# Progress log
+
+## 2026-11-27 — Phase 1 milestone (v0.1.0)
+
+**Environment found:** empty public repo `cjqu001/cqOS`; Windows 11 desktop with Node 24, Python 3.11 (FastAPI, uvicorn, faster-whisper preinstalled), Chrome, pandoc 3.10, Docker, `gh` authenticated, NVIDIA RTX 5070 Ti (CUDA runtime libs for CTranslate2 not installed → Whisper runs on CPU).
+
+### Built
+- Frontend modular monolith (React 18, Vite 5, TypeScript strict): 23 routes, shell with collapsible sidebar, top-bar dock, command palette, quick capture, voice HUD, context panel, mobile tab bar, light/dark themes.
+- Dashboard with fixed priority order (habits → work → important) and 13 supporting widgets.
+- Launcher with full CRUD, drag/keyboard reordering, favorites, pins, custom categories, icon picker, import/export, availability dots.
+- GTD: inbox + clarify wizard, next actions by context, engage ranking (context/time/energy; deadlines vs suggested priority), waiting-for, scheduled, someday, reference, done, daily & weekly review.
+- Projects: list/kanban/timeline/calendar/attention, project dashboard with linked manuscript, Zotero collection, repo, files, emails, activity, roles and collaborator preview.
+- Academic writing prototype, research hub (PRISMA view), Zotero library (Vancouver/APA, cite into manuscript), knowledge base (Markdown, backlinks), files (suggestions, duplicates), email (triage, email→task), calendar (week/day/agenda, time-blocking), media, GitHub, blog.
+- Command registry + deterministic interpreter; local Whisper voice via backend; browser fallback; typed fallback.
+- FastAPI backend: SQLite JSON documents, app health checks, transcription, serves the built app.
+- Visual docs: ecosystem mind map (+14 submaps), system/layers/collaboration/sitemap/roadmap diagrams, 11 workflows, 30+ screenshots, 26-page PDF design book — all generated from the running app.
+- CI: backend + frontend tests, type check, lint, build; deploys the demo to GitHub Pages only when green.
+
+### Test results
+- Frontend: **99/99** Vitest tests (interpreter, 30 handoff/variation utterances, 24 real Whisper transcripts, logic, every route renders, task completion, add app via UI, capture via typed command).
+- Backend: **6/6** pytest tests.
+- ESLint clean; `tsc --noEmit` strict clean; production, demo and single-file builds succeed.
+- Voice end-to-end (`scripts/voice_e2e.py`): **24/24** synthesized commands transcribed exactly and routed correctly; ~0.45 s/command on CPU after a 40 s first-run model download.
+- Public demo: https://cjqu001.github.io/cqOS/ returns 200 and renders.
+
+### Assumptions
+- Self-hosted app URLs are unknown → blank placeholders (no guessing).
+- “Five Outlook accounts” modelled as Clinic, University, Residency, Department, Journal (fictional labels; rename later).
+- All people, projects, emails and files in the demo are fictional.
+- The repository was already public, so GitHub Pages is used from the same repo (no visibility changes made).
+
+### Blocked / needs you
+- Live microphone test in your browser.
+- URLs (and APIs if any) for the habit tracker, financial dashboard, Jellyfin, manga/ebook readers, audiobook app, NAS, website, blog, research DB.
+- Google OAuth client (Calendar/Gmail); Microsoft Graph registration (Outlook; institutional consent may be needed).
+
+## Next
+1. Fill in launcher URLs (10 minutes, no code).
+2. Habit tracker: enable “Embedded widget” if it allows framing; then build its API adapter.
+3. Google Calendar + Gmail adapters (backend-held OAuth tokens).
+4. GPU Whisper (`pip install nvidia-cublas-cu12 nvidia-cudnn-cu12==9.*`), try `small.en`.
+5. Run at login / Docker compose on NAS; HTTPS via Cloudflare Tunnel or Tailscale for iPhone.
