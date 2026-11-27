@@ -1,0 +1,110 @@
+import { Link } from "react-router-dom";
+import { Icon } from "../../components/Icon";
+import { HabitWidget, streak, toggleHabit } from "../../components/HabitWidget";
+import { MockBanner, PageHead, Panel } from "../../components/ui";
+import { isoDate, lastNDays, parseDate } from "../../core/dates";
+import { useOS } from "../../core/os";
+import { useCollection } from "../../core/store";
+
+export function EmbeddedApp({ url, title, height = 640 }: { url: string; title: string; height?: number }) {
+  return (
+    <div className="panel" style={{ overflow: "hidden" }}>
+      <div className="panel-head"><h2><Icon name="Monitor" size={14} className="muted" />{title} (embedded)</h2>
+        <div className="panel-actions"><a className="btn btn-sm" href={url} target="_blank" rel="noreferrer"><Icon name="ExternalLink" size={13} />Open full app</a></div></div>
+      <iframe src={url} title={title} style={{ width: "100%", height, border: 0, borderTop: "1px solid var(--border)", background: "var(--surface)" }} />
+      <div className="panel-foot">If this area stays blank, the app forbids framing (X-Frame-Options/CSP). Use “Open full app” or turn off “Embedded widget” in the launcher.</div>
+    </div>
+  );
+}
+
+export function Habits() {
+  const [habits] = useCollection("habits");
+  const [apps] = useCollection("apps");
+  const app = apps.find((a) => a.id === "habits");
+  const days = lastNDays(28);
+  const today = isoDate();
+  return (
+    <div className="page">
+      <PageHead title="Habits" icon="CheckCircle2" sub="Priority 1 on your dashboard. Recurring habits are kept separate from GTD tasks."
+        actions={<>{app?.url && <a className="btn" href={app.url} target="_blank" rel="noreferrer"><Icon name="ExternalLink" size={14} />Open Habit Tracker</a>}<Link className="btn" to="/launcher?configure=habits"><Icon name="Settings" size={14} />Configure integration</Link></>} />
+      {app?.url && app.embed ? (
+        <EmbeddedApp url={app.url} title="Habit Tracker" />
+      ) : (
+        <>
+          <div style={{ marginBottom: 12 }}><MockBanner>Mock adapter — your existing Habit Tracker isn’t connected yet. Set its URL (embed) or API endpoint in the Launcher; until then these are synthetic habits you can tick.</MockBanner></div>
+          <div className="grid main-side">
+            <Panel title="Last 4 weeks" icon="Activity">
+              <div style={{ overflowX: "auto" }}>
+                <table style={{ borderCollapse: "separate", borderSpacing: 3 }}>
+                  <thead><tr><th />{days.map((d) => <th key={d} className="tiny muted" style={{ fontWeight: d === today ? 700 : 500, width: 22 }}>{parseDate(d).getDate()}</th>)}<th className="tiny muted">Streak</th></tr></thead>
+                  <tbody>
+                    {habits.map((h) => (
+                      <tr key={h.id}>
+                        <td className="small" style={{ paddingRight: 10, whiteSpace: "nowrap" }}><span className="row"><Icon name={h.icon} size={14} className="muted" />{h.name}</span></td>
+                        {days.map((d) => (
+                          <td key={d}><button className={`habit-cell ${h.log[d] ? "on" : ""} ${d === today ? "today" : ""}`} style={{ width: 20, height: 20 }} onClick={() => toggleHabit(h.id, d)} aria-label={`${h.name} ${d}`} aria-pressed={!!h.log[d]}><Icon name="Check" size={10} strokeWidth={3} /></button></td>
+                        ))}
+                        <td className="num small" style={{ paddingLeft: 8, fontWeight: 600 }}>{streak(h)}d</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Panel>
+            <Panel title="This week" icon="CheckCircle2"><HabitWidget /></Panel>
+          </div>
+        </>
+      )}
+      <div className="grid cols-3" style={{ marginTop: 12 }}>
+        <Panel title="Integration plan" icon="Link2">
+          <ol className="small dim" style={{ margin: 0, paddingLeft: 18, lineHeight: 1.7 }}>
+            <li><b>Level 1 — link:</b> set the Habit Tracker URL in the launcher.</li>
+            <li><b>Level 2 — embed:</b> tick “Embedded widget” if the app allows framing.</li>
+            <li><b>Level 3 — API widget:</b> implement <code>HabitAdapter</code> against its REST API (Phase 2).</li>
+            <li><b>Level 5 — voice:</b> “mark meditate done”.</li>
+          </ol>
+        </Panel>
+        <Panel title="Source of truth" icon="Database"><p className="small dim">Your Habit Tracker remains the source of truth. CQ OS reads (and later writes) through an adapter — it does not copy habits into its own database.</p></Panel>
+        <Panel title="Separation from tasks" icon="Layers"><p className="small dim">GTD keeps recurring habits out of the next-actions list so daily repetition doesn’t bury one-off work.</p></Panel>
+      </div>
+    </div>
+  );
+}
+
+export function Finances() {
+  const [apps] = useCollection("apps");
+  const os = useOS();
+  const app = apps.find((a) => a.id === "finance");
+  return (
+    <div className="page">
+      <PageHead title="Finances" icon="Wallet" sub="Your existing financial dashboard stays independent — CQ OS links to it and may show a summary later."
+        actions={<Link className="btn" to="/launcher?configure=finance"><Icon name="Settings" size={14} />Configure link</Link>} />
+      {app?.url && app.embed ? <EmbeddedApp url={app.url} title="Financial Dashboard" height={720} /> : (
+        <div className="grid cols-3">
+          <Panel title="Financial dashboard" icon="ExternalLink">
+            <div className="col">
+              <p className="small dim">{app?.url ? <>Configured: <code>{app.url}</code></> : "No URL set yet. Add your dashboard’s address in the launcher."}</p>
+              <button className="btn btn-primary" onClick={() => app && os.openApp(app)}><Icon name="ExternalLink" size={14} />Open financial dashboard</button>
+              <p className="tiny muted">Voice: “open my financial dashboard”</p>
+            </div>
+          </Panel>
+          <Panel title="Summary widget (optional, mock)" icon="BarChart3">
+            <MockBanner>Preview only — numbers are fictional.</MockBanner>
+            <div className="grid cols-3" style={{ marginTop: 10 }}>
+              <div className="kpi"><b>72%</b><span>Monthly budget used</span></div>
+              <div className="kpi"><b>3</b><span>Bills due this week</span></div>
+              <div className="kpi"><b>On track</b><span>Savings goal</span></div>
+            </div>
+          </Panel>
+          <Panel title="Related" icon="Link2">
+            <ul className="small dim" style={{ margin: 0, paddingLeft: 18, lineHeight: 1.7 }}>
+              <li>Project: <Link to="/projects/p7">Annual Budget &amp; Tax Review</Link></li>
+              <li>Files: <Link to="/files?area=financial">Financial documents</Link></li>
+              <li>Privacy: financial data never leaves your dashboard unless you enable an adapter.</li>
+            </ul>
+          </Panel>
+        </div>
+      )}
+    </div>
+  );
+}
