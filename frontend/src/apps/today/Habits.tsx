@@ -33,10 +33,10 @@ export function Habits() {
         actions={<>{app?.url && <a className="btn" href={app.url} target="_blank" rel="noreferrer"><Icon name="ExternalLink" size={14} />Open Habit Tracker</a>}<Link className="btn" to="/launcher?configure=habits"><Icon name="Settings" size={14} />Configure integration</Link></>} />
       {(live || !(app?.url && app.embed)) && (
         <>
-          {!live && <div style={{ marginBottom: 12 }}><MockBanner>{feed.state === "unavailable" ? `${feed.error}. Showing synthetic habits you can tick until it’s reachable.` : "Mock adapter — your existing Habit Tracker isn’t connected yet. Set its URL in the Launcher and run the CQ OS backend; until then these are synthetic habits you can tick."}</MockBanner></div>}
+          {!live && feed.state !== "loading" && <div style={{ marginBottom: 12 }}><MockBanner>{feed.state === "unavailable" ? `${feed.error}. Showing synthetic habits you can tick until it’s reachable.` : "Mock adapter — your existing Habit Tracker isn’t connected yet. Set its URL in the Launcher and run the CQ OS backend; until then these are synthetic habits you can tick."}</MockBanner></div>}
           <div className="grid main-side" style={{ marginBottom: 12 }}>
             <Panel title="Last 4 weeks" icon="Activity" actions={<SourceBadge source={live ? "live" : "mock"} />}
-              footer={live ? <>Live from your Habit Tracker · numbers are daily totals · – = marked missed · click a square to log, mark missed or clear</> : undefined}>
+              footer={live ? <>Live from your Habit Tracker · profile <Link to="/settings?tab=integrations">{feed.profile}</Link> · numbers are daily totals · – = marked missed · click a square to log, mark missed or clear</> : undefined}>
               <div style={{ overflowX: "auto" }}>
                 <table style={{ borderCollapse: "separate", borderSpacing: 3 }}>
                   <thead><tr><th />{days.map((d) => <th key={d} className="tiny muted" style={{ fontWeight: d === today ? 700 : 500, width: 22 }}>{parseDate(d).getDate()}</th>)}<th className="tiny muted">Streak</th></tr></thead>

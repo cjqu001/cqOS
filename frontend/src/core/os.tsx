@@ -115,7 +115,7 @@ export function OSProvider({ children }: { children: ReactNode }) {
       if (!parsed) return "Which habit? Try “log pushups 10” or “mark multivitamins done”.";
       const r = resolveHabitLog(parsed, habits);
       if ("error" in r) return r.error;
-      const msg = describeEdit(r.habit, parsed.day, r.edit);
+      const msg = describeEdit(r.habit, parsed.day, r.edit, undefined, r.added);
       void logHabit(r.habit.trackerId!, parsed.day, r.edit).then((res) => {
         if (!res.ok) toast(`Couldn’t save to Habit Tracker: ${res.error}`);
       });

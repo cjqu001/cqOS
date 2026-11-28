@@ -1,4 +1,4 @@
-// Habit Tracker adapter (read-only).
+// Habit Tracker adapter (read and log).
 // The user's own Habit Tracker stays the source of truth. When the CQ OS backend
 // is running and the "habits" launcher tile has a URL, the dashboard reads recent
 // days through GET /api/integrations/habits (the backend calls the tracker, which
@@ -29,6 +29,8 @@ export interface HabitFeed {
   habits: Habit[];
   fetchedAt?: string;
   error?: string;
+  /** Which tracker profile the live data belongs to. */
+  profile?: string;
 }
 
 const DAYS = 28;
@@ -58,25 +60,32 @@ export function cellLabel(h: Habit, day: string): { text: string; tone: "on" | "
 }
 
 // --- tiny external store so every widget shares one fetch -----------------------
-let feed: { state: Exclude<HabitFeedState, "mock">; records: LiveHabitRecord[]; fetchedAt?: string; error?: string } | null = null;
+let feed: { state: Exclude<HabitFeedState, "mock">; records: LiveHabitRecord[]; profile: string; fetchedAt?: string; error?: string } | null = null;
 let inflight: Promise<void> | null = null;
+let inflightProfile = "";
 let lastKey = "";
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
+/** The Habit Tracker profile to read (Settings → Integrations); CQ by default. */
+export const habitProfile = (raw?: string) => raw?.trim() || "CQ";
+
 export async function refreshHabitFeed(): Promise<void> {
-  if (inflight) return inflight;
-  const profile = store.get("settings").habitProfile?.trim() || "CQ";
-  if (!feed) { feed = { state: "loading", records: [] }; emit(); }
+  const profile = habitProfile(store.get("settings").habitProfile);
+  if (inflight && inflightProfile === profile) return inflight;
+  if (inflight) await inflight.catch(() => undefined);
+  if (inflight) return refreshHabitFeed();
+  inflightProfile = profile;
+  if (!feed || feed.profile !== profile) { feed = { state: "loading", records: [], profile }; emit(); }
   inflight = (async () => {
     try {
       const res = await fetch(`${apiBase()}/api/integrations/habits?days=${DAYS}&profile=${encodeURIComponent(profile)}`);
       const body = (await res.json()) as { source: string; habits: LiveHabitRecord[]; error?: string };
       feed = res.ok && body.source === "live"
-        ? { state: "live", records: body.habits, fetchedAt: new Date().toISOString() }
-        : { state: "unavailable", records: [], error: body.source === "unconfigured" ? "No Habit Tracker URL set" : "Habit Tracker didn’t respond" };
+        ? { state: "live", records: body.habits, profile, fetchedAt: new Date().toISOString() }
+        : { state: "unavailable", records: [], profile, error: body.source === "unconfigured" ? "No Habit Tracker URL set" : "Habit Tracker didn’t respond" };
     } catch {
-      feed = { state: "unavailable", records: [], error: "CQ OS backend unreachable" };
+      feed = { state: "unavailable", records: [], profile, error: "CQ OS backend unreachable" };
     } finally {
       inflight = null;
       emit();
@@ -100,24 +109,27 @@ export function useHabitFeed(): HabitFeed {
   const backend = useBackend();
   const [apps] = useCollection("apps");
   const [mock] = useCollection("habits");
+  const [settings] = useCollection("settings");
+  const profile = habitProfile(settings.habitProfile);
   const url = apps.find((a) => a.id === "habits")?.url?.trim() ?? "";
   const enabled = backend.ok && !!url;
   const current = useSyncExternalStore(subscribe, snapshot, snapshot);
 
   useEffect(() => {
     if (!enabled) return;
-    const key = `${apiBase()}|${url}`;
+    const key = `${apiBase()}|${url}|${profile}`;
     if (key !== lastKey || !feed || feed.state === "unavailable") { lastKey = key; void refreshHabitFeed(); }
     const t = setInterval(() => void refreshHabitFeed(), REFRESH_MS);
     const onFocus = () => { if (feed?.fetchedAt && Date.now() - Date.parse(feed.fetchedAt) > 60_000) void refreshHabitFeed(); };
     window.addEventListener("focus", onFocus);
     return () => { clearInterval(t); window.removeEventListener("focus", onFocus); };
-  }, [enabled, url]);
+  }, [enabled, url, profile]);
 
   if (!enabled || !current) return { state: "mock", habits: mock };
-  if (current.state === "live") return { state: "live", habits: converted(current.records), fetchedAt: current.fetchedAt };
-  if (current.state === "loading") return { state: "loading", habits: [] };
-  return { state: "unavailable", habits: mock, error: current.error };
+  if (current.profile !== profile) return { state: "loading", habits: [], profile };
+  if (current.state === "live") return { state: "live", habits: converted(current.records), fetchedAt: current.fetchedAt, profile };
+  if (current.state === "loading") return { state: "loading", habits: [], profile };
+  return { state: "unavailable", habits: mock, error: current.error, profile };
 }
 
 // --- writing: log / miss / clear one day ------------------------------------------
@@ -161,6 +173,12 @@ export function nextCheckEdit(h: Habit, day: string): HabitEdit {
   if (h.missed?.[day]) return { clear: true };
   if ((h.values?.[day] ?? 0) > 0) return { missed: true };
   return { value: 1 };
+}
+
+/** “+5”: the day's current total plus n (a missed day starts from zero). Sent as a replacing /api/day write. */
+export function addToDay(h: Habit, day: string, n: number): HabitEdit {
+  const base = h.missed?.[day] ? 0 : h.values?.[day] ?? 0;
+  return { value: Math.round((base + n) * 100) / 100 };
 }
 
 /** The live habits currently loaded (for voice commands). Empty when not connected. */

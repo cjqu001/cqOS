@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Icon } from "./Icon";
 import { Ring } from "./ui";
 import { isoDate, lastNDays, parseDate } from "../core/dates";
-import { cellLabel, logHabit, nextCheckEdit, type HabitEdit } from "../core/habitFeed";
+import { addToDay, cellLabel, logHabit, nextCheckEdit, type HabitEdit } from "../core/habitFeed";
 import { useOS } from "../core/os";
 import { store, useCollection } from "../core/store";
 import type { Habit } from "../core/types";
@@ -89,6 +89,8 @@ export function useHabitEditor(): { open: OpenEditor; node: ReactNode } {
   return { open, node };
 }
 
+const QUICK_ADD = [1, 5, 10];
+
 function HabitDayEditor({ h, d, x, y, onSave, onClose }: { h: Habit; d: string; x: number; y: number; onSave: (e: HabitEdit) => void; onClose: () => void }) {
   const box = useRef<HTMLFormElement>(null);
   const current = h.values?.[d];
@@ -102,7 +104,9 @@ function HabitDayEditor({ h, d, x, y, onSave, onClose }: { h: Habit; d: string; 
   }, [onClose]);
   const width = 230;
   const left = Math.max(8, Math.min(window.innerWidth - width - 8, x - width / 2));
-  const top = Math.min(window.innerHeight - 150, y);
+  const top = Math.min(window.innerHeight - 186, y);
+  const base = h.missed?.[d] ? 0 : current ?? 0;
+  const addTotal = (k: number) => { const e = addToDay(h, d, k); return "value" in e ? e.value : base; };
   const n = Number(value);
   const valid = value.trim() !== "" && Number.isFinite(n) && n >= 0;
   return (
@@ -114,6 +118,11 @@ function HabitDayEditor({ h, d, x, y, onSave, onClose }: { h: Habit; d: string; 
         <input className="input" type="number" inputMode="decimal" min={0} step="any" autoFocus value={value}
           onChange={(e) => setValue(e.target.value)} aria-label={`${h.name} value`} style={{ width: 90 }} />
         <button className="btn btn-primary btn-sm" type="submit" disabled={!valid}>Save</button>
+      </div>
+      <div className="row" style={{ gap: 6, marginTop: 6 }} role="group" aria-label="Add to today’s total">
+        {QUICK_ADD.map((k) => (
+          <button key={k} className="btn btn-sm" type="button" title={`Add ${k} to ${base} → ${addTotal(k)}`} onClick={() => onSave(addToDay(h, d, k))}>+{k}</button>
+        ))}
       </div>
       <div className="row" style={{ gap: 6, marginTop: 6 }}>
         <button className="btn btn-sm" type="button" onClick={() => onSave({ missed: true })}>Missed</button>

@@ -106,8 +106,8 @@ More: [ARCHITECTURE.md](ARCHITECTURE.md) · [layers](docs/diagrams/layers.svg) �
 | Academic writing | 🟡 Prototype (sections, comments, versions, citations, Markdown export) |
 | Email, calendar, Zotero, Obsidian, GitHub, files | 🟠 **Mock integrations** — clearly labelled in the UI |
 | Backend (FastAPI + SQLite, health checks, transcription) | ✅ Working |
-| Habit tracker | ✅ Live adapter (dashboard + Habits page): read, log, mark missed, clear — by click or voice |
-| Tests | ✅ 116 frontend + 11 backend tests, run in CI |
+| Habit tracker | ✅ Live adapter (dashboard + Habits page): read, log, quick-add, mark missed, clear — by click or voice; profile picker in Settings |
+| Tests | ✅ 124 frontend + 11 backend tests, run in CI |
 
 Details: [CHECKLIST.md](CHECKLIST.md) · [PROGRESS.md](PROGRESS.md) · [ROADMAP.md](ROADMAP.md) · [INTEGRATIONS.md](INTEGRATIONS.md)
 
@@ -166,6 +166,7 @@ Press the **Voice** button (or `Alt M`), speak, and pause. Or type the same word
 | “Add task call the lab about the results” / “Remind me to …” | Capture to GTD inbox |
 | “What should I work on next?” / “What am I waiting on?” | Engage / waiting-for views |
 | “Log pushups 10” / “Mark multivitamins done” / “Mark sprints missed yesterday” | Log a habit in your Habit Tracker |
+| “Log 10 more pushups” / “Log pullups 4 on Monday” | Add to today’s total · log an earlier day this week |
 | “Search for telehealth” | Universal search |
 | “Go back” / “Go home” | Navigation |
 

@@ -78,6 +78,19 @@ export default function SettingsPage() {
       )}
 
       {tab === "integrations" && (
+        <>
+        <div className="grid cols-2" style={{ marginBottom: 12 }}>
+          <Panel title="Habit Tracker" icon="CheckCircle2">
+            <div className="col" style={{ gap: 10 }}>
+              <label className="field"><span>Profile shown on the dashboard</span>
+                <input className="input" list="habit-profiles" aria-label="Habit Tracker profile" value={s.habitProfile ?? ""} placeholder="CQ" maxLength={32}
+                  onChange={(e) => set({ habitProfile: e.target.value.replace(/[^A-Za-z0-9_-]/g, "") })} style={{ maxWidth: 160 }} />
+                <datalist id="habit-profiles"><option value="CQ" /><option value="TQ" /><option value="PX" /></datalist>
+              </label>
+              <p className="tiny muted" style={{ margin: 0 }}>Your Habit Tracker keeps separate habits for each person. CQ OS reads and logs the profile named here (blank = CQ). The tracker’s address is set on its <Link to="/launcher?configure=habits">launcher tile</Link>.</p>
+            </div>
+          </Panel>
+        </div>
         <Panel title="Integration adapters" icon="Link2" flush footer={<>Adapters are replaceable: each has a mock implementation today and a documented live implementation path (INTEGRATIONS.md). Mock data is always labelled in the UI.</>}>
           <ul className="list">
             {ADAPTERS.map((a) => (
@@ -90,6 +103,7 @@ export default function SettingsPage() {
             ))}
           </ul>
         </Panel>
+        </>
       )}
 
       {tab === "data" && (

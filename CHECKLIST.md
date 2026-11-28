@@ -63,6 +63,7 @@ Updated continuously. An item is ticked only when it has been built **and** veri
 - [ ] Enter real URLs for self-hosted apps (you)
 - [x] Habit tracker embed → API adapter (read-only)
 - [x] Habit tracker write-back (log from dashboard / voice)
+- [x] Habit quick-add (+1/+5/+10, “10 more”), weekday phrases, profile picker in Settings
 - [ ] Google OAuth client → Calendar + Gmail adapters
 - [ ] Microsoft Graph app registration (check institutional policy)
 - [ ] GPU Whisper (CUDA runtime wheels)

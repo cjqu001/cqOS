@@ -275,7 +275,7 @@ export default function Today() {
 function HabitFooter({ feed }: { feed: ReturnType<typeof useHabitFeed> }) {
   if (feed.state === "live") {
     const at = feed.fetchedAt ? new Date(feed.fetchedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
-    return <><Icon name="Link2" size={12} />Live from your Habit Tracker · edits save straight to it · updated {at}</>;
+    return <><Icon name="Link2" size={12} />Live from your Habit Tracker{feed.profile && feed.profile !== "CQ" ? <> · profile <Link to="/settings?tab=integrations">{feed.profile}</Link></> : null} · edits save straight to it · updated {at}</>;
   }
   if (feed.state === "unavailable") return <><Icon name="AlertTriangle" size={12} />{feed.error} — showing mock habits · <Link to="/launcher?configure=habits">Check the launcher URL</Link></>;
   if (feed.state === "loading") return <><Icon name="Link2" size={12} />Connecting to Habit Tracker…</>;

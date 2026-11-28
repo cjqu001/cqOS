@@ -29,7 +29,7 @@ Every registered app already gets the voice command “open …” regardless of
 
 | Adapter | Today | Live implementation | Phase | Needs from you |
 |---|---|---|---|---|
-| Habit tracker | ✅ Live: read (`GET /api/integrations/habits` → tracker `GET /api/year/<y>`) and log (`POST /api/integrations/habits/day` → tracker `POST /api/day`, validated: one habit, one day, value / missed / clear); mock in the public demo | Additive quick-log (`/api/log`), more profiles in Settings | 2 | — (URL comes from the launcher tile, or `CQOS_HABITS_URL`) |
+| Habit tracker | ✅ Live: read (`GET /api/integrations/habits` → tracker `GET /api/year/<y>`) and log (`POST /api/integrations/habits/day` → tracker `POST /api/day`, validated: one habit, one day, value / missed / clear); mock in the public demo | Quick-add sums onto the day and writes through `/api/day`; profile chosen in Settings → Integrations | 2 | — (URL comes from the launcher tile, or `CQOS_HABITS_URL`) |
 | Financial dashboard | 🔵 Link | Optional read-only summary endpoint | 2 | App URL |
 | Google Calendar | 🟠 Mock | Calendar API (OAuth, your own Google Cloud client) or CalDAV/Radicale | 2 | Create OAuth client (free) |
 | Gmail | 🟠 Mock | Gmail API (OAuth) · IMAP fallback | 2 | Same OAuth client |

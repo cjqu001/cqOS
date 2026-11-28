@@ -19,7 +19,7 @@ export const PHASES: Phase[] = [
     { t: "Microphone verification on your hardware", s: "in-progress", note: "Pipeline tested with synthesized speech; live mic needs you" },
   ] },
   { id: 2, name: "Phase 2 — Daily organization", theme: "Functional integrations", color: "var(--blue)", items: [
-    { t: "Habit tracker API adapter", s: "done", note: "Read + log, incl. voice" }, { t: "Financial dashboard link/summary", s: "blocked", note: "Needs URL" },
+    { t: "Habit tracker API adapter", s: "done", note: "Read + log + quick-add, incl. voice; profile picker" }, { t: "Financial dashboard link/summary", s: "blocked", note: "Needs URL" },
     { t: "Google Calendar + Gmail", s: "planned", note: "OAuth client in your Google account" }, { t: "Outlook × 5 (Microsoft Graph)", s: "blocked", note: "Institutional IT approval likely needed" },
     { t: "Functional project management", s: "planned" }, { t: "Improved registry & health checks", s: "planned" },
   ] },
