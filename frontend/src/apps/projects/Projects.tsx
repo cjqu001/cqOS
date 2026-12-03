@@ -1,13 +1,18 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Icon } from "../../components/Icon";
 import { Avatars, Bar, DueBadge, PageHead, Panel, Seg } from "../../components/ui";
 import { addDays, daysUntil, isoDate, parseDate, rel, shortDate, uid } from "../../core/dates";
 import { store, useCollection } from "../../core/store";
-import type { Project, ProjectStatus } from "../../core/types";
-import { PROJECT_CATEGORIES, needsAttention, projectProgress } from "./util";
+import type { ProjectSort, ProjectStatus } from "../../core/types";
+import { ProjectCards } from "./ProjectCards";
+import {
+  PROJECT_CATEGORIES, PROJECT_SORTS, applyImport, exportProjects, matchesProjectSearch, needsAttention, newProject, parseProjectImport,
+  projectProgress, sortProjects, type ImportResult,
+} from "./util";
 
-type View = "list" | "kanban" | "timeline" | "calendar" | "attention";
+type View = "cards" | "list" | "kanban" | "timeline" | "calendar" | "attention";
+const VIEWS: View[] = ["cards", "list", "kanban", "timeline", "calendar", "attention"];
 const STATUSES: { id: ProjectStatus; label: string }[] = [
   { id: "active", label: "Active" }, { id: "on-hold", label: "On hold" }, { id: "someday", label: "Someday" }, { id: "completed", label: "Completed" },
 ];
@@ -15,29 +20,76 @@ const STATUSES: { id: ProjectStatus; label: string }[] = [
 export default function Projects() {
   const [projects, setProjects] = useCollection("projects");
   const [tasks] = useCollection("tasks");
+  const [settings, setSettings] = useCollection("settings");
   const [params, setParams] = useSearchParams();
-  const view = (params.get("view") as View) || "list";
+  const asView = (v: string | null | undefined) => (VIEWS.includes(v as View) ? (v as View) : undefined);
+  const view = asView(params.get("view")) ?? asView(settings.projectView) ?? "cards";
+  const setView = (v: View) => { setParams({ view: v }); setSettings((s) => ({ ...s, projectView: v })); };
+  const sort: ProjectSort = settings.projectSort ?? "custom";
+  const setSort = (v: ProjectSort) => setSettings((s) => ({ ...s, projectSort: v }));
+  const [query, setQuery] = useState("");
   const [cat, setCat] = useState("all");
   const [showDone, setShowDone] = useState(false);
+  const [showArchived, setShowArchived] = useState(false);
   const [drag, setDrag] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
+  const [pending, setPending] = useState<ImportResult | null>(null);
+  const [confirmReplace, setConfirmReplace] = useState(false);
+  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
 
-  const filtered = projects.filter((p) => (cat === "all" || p.category === cat) && (showDone || view === "kanban" || p.status !== "completed"));
+  const filtered = sortProjects(projects.filter((p) =>
+    (cat === "all" || p.category === cat)
+    && (showDone || view === "kanban" || p.status !== "completed")
+    && (showArchived || p.status !== "archived")
+    && matchesProjectSearch(p, tasks, query)), tasks, sort);
+  const archivedCount = projects.filter((p) => p.status === "archived").length;
+
+  const exportJson = () => {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(exportProjects(filtered, tasks), null, 2)], { type: "application/json" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `cq-os-projects-${isoDate()}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setNotice({ ok: true, text: `Exported ${filtered.length} project${filtered.length === 1 ? "" : "s"} with their tasks.` });
+  };
+  const pickFile = async (f: File | undefined) => {
+    if (!f) return;
+    try {
+      setPending(parseProjectImport(JSON.parse(await f.text())));
+      setConfirmReplace(false);
+      setNotice(null);
+    } catch (e) {
+      setPending(null);
+      setNotice({ ok: false, text: `Couldn't import ${f.name}: ${e instanceof SyntaxError ? "it isn't valid JSON." : (e as Error).message}` });
+    } finally {
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  };
+  const runImport = (mode: "merge" | "replace") => {
+    if (!pending) return;
+    const r = applyImport(store.get("projects"), store.get("tasks"), pending, mode);
+    store.set("tasks", () => r.tasks);
+    store.set("projects", () => r.projects);
+    setNotice({ ok: true, text: `Imported ${pending.projects.length} project${pending.projects.length === 1 ? "" : "s"} and ${pending.tasks.length} task${pending.tasks.length === 1 ? "" : "s"} (${mode === "merge" ? "merged" : "replaced all"}).` });
+    setPending(null);
+    setConfirmReplace(false);
+  };
   const categories = Array.from(new Set([...PROJECT_CATEGORIES, ...projects.map((p) => p.category)]));
 
   const create = () => {
-    const p: Project = {
-      id: uid("p"), name: "New project", description: "", outcome: "Describe the desired outcome", category: cat === "all" ? "Personal" : cat, status: "active",
-      priority: 2, start: rel(0), deadline: rel(30), color: "#0f766e", milestones: [], collaborators: [], emailIds: [], fileIds: [], notes: "",
-      activity: [{ at: new Date().toISOString(), who: "You", text: "Created project" }], summary: "", shared: false,
-    };
+    const minOrder = Math.min(0, ...projects.map((p, i) => p.order ?? i));
+    const p = newProject({ id: uid("p"), outcome: "Describe the desired outcome", category: cat === "all" ? "Personal" : cat, start: rel(0), deadline: rel(30), order: minOrder - 1 });
     setProjects((ps) => [...ps, p]);
     navigate(`/projects/${p.id}?edit=1`);
   };
 
   let body: React.ReactNode;
-  if (view === "kanban") {
+  if (view === "cards") {
+    body = <ProjectCards projects={filtered} tasks={tasks} query={query} sort={sort} onSortCustom={() => setSort("custom")} />;
+  } else if (view === "kanban") {
     body = (
       <div className="kanban">
         {STATUSES.map((s) => (
@@ -114,7 +166,7 @@ export default function Projects() {
           <table className="small" style={{ width: "100%", borderCollapse: "collapse", minWidth: 900 }}>
             <thead><tr className="tiny muted" style={{ textAlign: "left" }}>{["Project", "Category", "Status", "Next action", "Progress", "Deadline", "Team", ""].map((h) => <th key={h} style={{ padding: "6px 12px", fontWeight: 600 }}>{h}</th>)}</tr></thead>
             <tbody>
-              {list.sort((a, b) => a.priority - b.priority).map((p) => {
+              {list.map((p) => {
                 const nextA = tasks.find((t) => t.projectId === p.id && t.status === "next");
                 const att = needsAttention(p, tasks);
                 return (
@@ -152,13 +204,57 @@ export default function Projects() {
         ].map((k) => <div key={k.l} className="panel" style={{ padding: 12 }}><div className="row"><Icon name={k.i} size={16} className="muted" /><div className="kpi"><b>{k.v}</b><span>{k.l}</span></div></div></div>)}
       </div>
       <div className="row wrap" style={{ marginBottom: 12 }}>
-        <Seg label="Project view" value={view} onChange={(v) => setParams({ view: v })} items={[
-          { id: "list", label: "List", icon: "List" }, { id: "kanban", label: "Kanban", icon: "LayoutGrid" }, { id: "timeline", label: "Timeline", icon: "Milestone" },
+        <Seg label="Project view" value={view} onChange={setView} items={[
+          { id: "cards", label: "Cards", icon: "LayoutDashboard" }, { id: "list", label: "List", icon: "List" }, { id: "kanban", label: "Kanban", icon: "LayoutGrid" }, { id: "timeline", label: "Timeline", icon: "Milestone" },
           { id: "calendar", label: "Calendar", icon: "CalendarDays" }, { id: "attention", label: "Needs attention", icon: "AlertTriangle" },
         ]} />
         <select className="select" style={{ width: 200 }} value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Category"><option value="all">All categories</option>{categories.map((c) => <option key={c}>{c}</option>)}</select>
         {view !== "kanban" && <label className="check small"><input type="checkbox" checked={showDone} onChange={(e) => setShowDone(e.target.checked)} />Show completed</label>}
+        <input className="input grow" style={{ minWidth: 160, maxWidth: 360 }} type="search" placeholder="Search projects and tasks…" aria-label="Search projects" value={query} onChange={(e) => setQuery(e.target.value)} />
+        {view !== "kanban" && (
+          <label className="check small" title={view === "calendar" || view === "timeline" ? "Order applies to Cards and List" : undefined}>
+            Order
+            <select className="select" style={{ width: 130 }} value={sort} onChange={(e) => setSort(e.target.value as ProjectSort)} aria-label="Order projects by">
+              {PROJECT_SORTS.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+            </select>
+          </label>
+        )}
+        <label className="check small"><input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} />Show archived{archivedCount ? ` (${archivedCount})` : ""}</label>
+        <span className="row" style={{ gap: 6 }}>
+          <button className="btn" onClick={() => fileRef.current?.click()} title="Import a CQ OS or Project Manager JSON backup"><Icon name="Upload" size={14} />Import</button>
+          <button className="btn" onClick={exportJson} title="Download the visible projects and their tasks as JSON"><Icon name="Download" size={14} />Export</button>
+          <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={(e) => pickFile(e.target.files?.[0])} aria-label="Import file" />
+        </span>
       </div>
+      {notice && (
+        <div className={`confirm-strip import-panel${notice.ok ? " ok" : ""}`} role="status">
+          <span className="grow">{notice.text}</span>
+          <button className="icon-btn sm" onClick={() => setNotice(null)} aria-label="Dismiss"><Icon name="X" size={14} /></button>
+        </div>
+      )}
+      {pending && (
+        <Panel title={`Import from ${pending.format} backup`} icon="Upload" className="import-panel">
+          <p className="small" style={{ marginTop: 0 }}>
+            Found <b>{pending.projects.length}</b> project{pending.projects.length === 1 ? "" : "s"} with <b>{pending.tasks.length}</b> task{pending.tasks.length === 1 ? "" : "s"}
+            {" "}({pending.projects.filter((p) => projects.some((x) => x.id === p.id)).length} already here).
+          </p>
+          <ul className="tiny muted" style={{ margin: "0 0 10px", paddingLeft: 18 }}>
+            <li><b>Merge</b> adds new projects and updates ones that are already here. Nothing else changes.</li>
+            <li><b>Replace all</b> makes this file your whole project list. Projects not in it are removed and their tasks go to Trash.</li>
+          </ul>
+          {confirmReplace
+            ? <div className="confirm-strip">
+                <span className="grow">Replace all {projects.length} current projects? Export them first if you might want them back.</span>
+                <button className="btn" onClick={() => setConfirmReplace(false)} autoFocus>Back</button>
+                <button className="btn btn-danger" onClick={() => runImport("replace")}>Replace all</button>
+              </div>
+            : <div className="row">
+                <button className="btn btn-primary" onClick={() => runImport("merge")}>Merge</button>
+                <button className="btn btn-danger" onClick={() => setConfirmReplace(true)}>Replace all…</button>
+                <button className="btn btn-ghost" onClick={() => setPending(null)}>Cancel</button>
+              </div>}
+        </Panel>
+      )}
       {body}
     </div>
   );

@@ -95,7 +95,8 @@ export interface Task {
   source: Source;
 }
 
-export type ProjectStatus = "active" | "on-hold" | "someday" | "completed";
+/** "archived" hides a project everywhere; it can be restored to its previous status. */
+export type ProjectStatus = "active" | "on-hold" | "someday" | "completed" | "archived";
 
 export interface Milestone {
   id: string;
@@ -132,6 +133,10 @@ export interface Project {
   activity: ActivityEntry[];
   summary: string;
   shared: boolean;
+  /** Position in "My order" (lower first). Unset projects follow, in stored order. */
+  order?: number;
+  /** Status to restore when an archived project is unarchived. */
+  statusBeforeArchive?: Exclude<ProjectStatus, "archived">;
 }
 
 export type AccessRole = "owner" | "editor" | "commenter" | "viewer";
@@ -271,7 +276,12 @@ export interface Settings {
   weekStartsMonday: boolean;
   /** Habit Tracker profile to read (the tracker supports several people). */
   habitProfile?: string;
+  /** Projects page: the view it opens on and how projects are ordered. */
+  projectView?: string;
+  projectSort?: ProjectSort;
 }
+
+export type ProjectSort = "custom" | "priority" | "deadline" | "name" | "progress";
 
 export interface VoiceLogEntry {
   id: string;

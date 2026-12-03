@@ -6,7 +6,7 @@ import { Avatars, Bar, DueBadge, Empty, PageHead, Panel, SourceBadge, Tabs } fro
 import { agoLabel, relativeLabel, shortDate, uid } from "../../core/dates";
 import { store, useCollection } from "../../core/store";
 import type { AccessRole, Project, ProjectStatus } from "../../core/types";
-import { PROJECT_CATEGORIES, needsAttention, projectProgress } from "./util";
+import { PROJECT_CATEGORIES, archiveProject, needsAttention, projectProgress } from "./util";
 
 type Tab = "overview" | "tasks" | "research" | "files" | "email" | "team" | "notes";
 
@@ -77,7 +77,7 @@ export default function ProjectDetail() {
           <div className="grid cols-4" style={{ gap: 10 }}>
             <label className="field"><span>Name</span><input className="input" value={p.name} onChange={(e) => save({ name: e.target.value })} /></label>
             <label className="field"><span>Category</span><select className="select" value={p.category} onChange={(e) => save({ category: e.target.value })}>{Array.from(new Set([...PROJECT_CATEGORIES, p.category])).map((c) => <option key={c}>{c}</option>)}</select></label>
-            <label className="field"><span>Status</span><select className="select" value={p.status} onChange={(e) => save({ status: e.target.value as ProjectStatus })}>{["active", "on-hold", "someday", "completed"].map((s) => <option key={s}>{s}</option>)}</select></label>
+            <label className="field"><span>Status</span><select className="select" value={p.status} onChange={(e) => { const v = e.target.value as ProjectStatus; if (v === "archived") store.set("projects", (ps) => ps.map((x) => (x.id === p.id ? archiveProject(x) : x))); else save({ status: v, statusBeforeArchive: undefined }); }}>{["active", "on-hold", "someday", "completed", "archived"].map((s) => <option key={s}>{s}</option>)}</select></label>
             <label className="field"><span>Deadline</span><input className="input" type="date" value={p.deadline ?? ""} onChange={(e) => save({ deadline: e.target.value || undefined })} /></label>
             <label className="field" style={{ gridColumn: "span 2" }}><span>Desired outcome</span><input className="input" value={p.outcome} onChange={(e) => save({ outcome: e.target.value })} /></label>
             <label className="field" style={{ gridColumn: "span 2" }}><span>Description</span><input className="input" value={p.description} onChange={(e) => save({ description: e.target.value })} /></label>

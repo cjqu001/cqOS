@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 import { moveApp } from "../apps/launcher/Launcher";
 import { validateUrl } from "../apps/launcher/AppEditor";
 import { rankForEngage } from "../apps/gtd/Tasks";
-import { projectProgress, needsAttention } from "../apps/projects/util";
+import {
+  projectProgress, needsAttention, taskCounts, matchesProjectSearch, applyQuickEdit, projectTasks, archiveProject, unarchiveProject,
+  deleteProject, sortProjects, moveProject, nudgeProject, exportProjects, parseProjectImport, applyImport,
+} from "../apps/projects/util";
 import { citeKey, formatVancouver, renderCitations } from "../apps/research/cite";
 import { triageScore } from "../apps/comms/Email";
 import { findFreeSlot } from "../apps/comms/Calendar";
@@ -57,6 +60,95 @@ describe("projects", () => {
   it("flags projects without a next action", () => {
     const blog = projects.find((p) => p.id === "p6")!;
     expect(needsAttention(blog, tasks)).toContain("No next action");
+  });
+  it("counts checklist tasks and searches task titles", () => {
+    const p = projects.find((x) => projectTasks(x.id, tasks).length >= 2)!;
+    const list = projectTasks(p.id, tasks);
+    expect(taskCounts(p.id, tasks)).toEqual({ done: list.filter((t) => t.status === "done").length, total: list.length });
+    expect(matchesProjectSearch(p, tasks, list[0].title.toUpperCase())).toBe(true);
+    expect(matchesProjectSearch(p, tasks, "zz-no-such-thing-zz")).toBe(false);
+    expect(matchesProjectSearch(p, tasks, "  ")).toBe(true);
+  });
+  it("applies a quick edit: tick, untick, rename, remove to trash, add", () => {
+    const p = projects.find((x) => projectTasks(x.id, tasks).length >= 2)!;
+    const [a, b] = projectTasks(p.id, tasks);
+    const base = tasks.map((t) => (t.id === a.id ? { ...t, status: "next" as const } : t.id === b.id ? { ...t, status: "done" as const } : t));
+    const now = "2026-12-02T10:00:00.000Z";
+    const r = applyQuickEdit(p, base, {
+      name: "  Renamed  ", description: "New notes",
+      items: [{ id: a.id, title: "Ticked", done: true }, { id: b.id, title: b.title, done: false, removed: true }, { title: "Brand new", done: false }, { title: "   ", done: false }],
+    }, now, () => "t_new");
+    expect(r.project.name).toBe("Renamed");
+    expect(r.project.description).toBe("New notes");
+    const ra = r.tasks.find((t) => t.id === a.id)!;
+    expect(ra).toMatchObject({ title: "Ticked", status: "done", completedAt: now, context: a.context });
+    expect(r.tasks.find((t) => t.id === b.id)!.status).toBe("trash");
+    expect(r.tasks.filter((t) => t.id === "t_new")).toEqual([expect.objectContaining({ title: "Brand new", status: "next", projectId: p.id, source: "user" })]);
+    expect(r.tasks.length).toBe(base.length + 1);
+    const back = applyQuickEdit(r.project, r.tasks, { name: "Renamed", description: "", items: [{ id: a.id, title: "Ticked", done: false }] }, now);
+    expect(back.tasks.find((t) => t.id === a.id)).toMatchObject({ status: "next", completedAt: undefined });
+  });
+  it("archives and restores the previous status", () => {
+    const onHold = projects.find((p) => p.status === "on-hold")!;
+    const a = archiveProject(onHold);
+    expect(a.status).toBe("archived");
+    expect(needsAttention({ ...a }, tasks)).toEqual([]);
+    const r = unarchiveProject(a);
+    expect(r.status).toBe("on-hold");
+    expect(r).not.toHaveProperty("statusBeforeArchive");
+    expect(unarchiveProject({ ...a, statusBeforeArchive: undefined }).status).toBe("active");
+  });
+  it("deletes a project and sends its tasks to Trash", () => {
+    const p = projects.find((x) => projectTasks(x.id, tasks).length)!;
+    const r = deleteProject(projects, tasks, p.id);
+    expect(r.projects.some((x) => x.id === p.id)).toBe(false);
+    expect(r.tasks.length).toBe(tasks.length);
+    expect(r.tasks.filter((t) => t.projectId === p.id).every((t) => t.status === "trash")).toBe(true);
+    expect(r.tasks.filter((t) => t.projectId !== p.id)).toEqual(tasks.filter((t) => t.projectId !== p.id));
+  });
+  it("sorts by mode and keeps a manual order", () => {
+    const ids = (ps: { id: string }[]) => ps.map((p) => p.id);
+    expect(ids(sortProjects(projects, tasks, "custom"))).toEqual(ids(projects));
+    const byName = sortProjects(projects, tasks, "name").map((p) => p.name);
+    expect(byName).toEqual([...byName].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" })));
+    expect(sortProjects(projects, tasks, "priority").map((p) => p.priority)).toEqual([...projects.map((p) => p.priority)].sort());
+    const last = projects[projects.length - 1];
+    const moved = moveProject(projects, last.id, projects[0].id);
+    expect(ids(sortProjects(moved, tasks, "custom"))[0]).toBe(last.id);
+    expect(ids(sortProjects(moved, tasks, "custom")).slice(1)).toEqual(ids(projects).slice(0, -1));
+    const nudged = nudgeProject(moved, moved, last.id, 1);
+    expect(ids(sortProjects(nudged, tasks, "custom")).slice(0, 2)).toEqual([projects[0].id, last.id]);
+    expect(nudgeProject(nudged, nudged, projects[0].id, -1)).toBe(nudged); // already first
+  });
+  it("round-trips its own export and merges without duplicates", () => {
+    const data = JSON.parse(JSON.stringify(exportProjects(projects.slice(0, 2), tasks)));
+    const imp = parseProjectImport(data);
+    expect(imp.format).toBe("CQ OS");
+    expect(imp.projects.map((p) => p.id)).toEqual(projects.slice(0, 2).map((p) => p.id));
+    const merged = applyImport(projects, tasks, imp, "merge");
+    expect(merged.projects.length).toBe(projects.length);
+    expect(merged.tasks.length).toBe(tasks.length);
+    const replaced = applyImport(projects, tasks, imp, "replace");
+    expect(replaced.projects.length).toBe(2);
+    const dropped = new Set(projects.slice(2).map((p) => p.id));
+    expect(replaced.tasks.filter((t) => t.projectId && dropped.has(t.projectId)).every((t) => t.status === "trash")).toBe(true);
+  });
+  it("imports a Project Manager backup idempotently", () => {
+    const pm = [{ id: "abc", name: "Kitchen", notes: "Redo cabinets", tasks: [{ text: "Measure", done: true }, { text: "Order doors", done: false }] }];
+    const imp = parseProjectImport(pm, "2026-12-02T00:00:00.000Z");
+    expect(imp.format).toBe("Project Manager");
+    expect(imp.projects[0]).toMatchObject({ id: "pm-abc", name: "Kitchen", description: "Redo cabinets", status: "active" });
+    expect(imp.tasks.map((t) => [t.title, t.status])).toEqual([["Measure", "done"], ["Order doors", "next"]]);
+    const once = applyImport(projects, tasks, imp, "merge");
+    const twice = applyImport(once.projects, once.tasks, parseProjectImport(pm), "merge");
+    expect(twice.projects.length).toBe(projects.length + 1);
+    expect(twice.tasks.length).toBe(tasks.length + 2);
+    expect(twice.projects.find((p) => p.id === "pm-abc")!.order).toBe(once.projects.find((p) => p.id === "pm-abc")!.order);
+  });
+  it("rejects files that are not project backups", () => {
+    expect(() => parseProjectImport({ projects: [] })).toThrow(/list of projects/);
+    expect(() => parseProjectImport([])).toThrow(/list of projects/);
+    expect(() => parseProjectImport([{ id: "x", name: "y", tasks: [{ text: 1 }] }])).toThrow(/isn't a CQ OS/);
   });
 });
 

@@ -15,7 +15,7 @@ export default function Research() {
   const [apps] = useCollection("apps");
   const [params, setParams] = useSearchParams();
   const tab = (params.get("tab") as Tab) || "overview";
-  const research = projects.filter((p) => ["Research", "Academic"].includes(p.category) && p.status !== "completed");
+  const research = projects.filter((p) => ["Research", "Academic"].includes(p.category) && p.status !== "completed" && p.status !== "archived");
   const articles = files.filter((f) => f.area === "articles");
   const db = apps.find((a) => a.id === "research-db");
 

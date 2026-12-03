@@ -22,7 +22,7 @@ Updated continuously. An item is ticked only when it has been built **and** veri
 - [x] Create financial dashboard shortcut
 - [x] Create media application shortcuts
 - [x] Implement task completion — UI test
-- [x] Implement project management views (list, kanban, timeline, calendar, attention, detail)
+- [x] Implement project management views (cards, list, kanban, timeline, calendar, attention, detail)
 - [x] Create collaborative workspace mockup (roles per project + preview as collaborator)
 - [x] Create academic writing mockup (working prototype)
 - [x] Implement GTD capture and organization (clarify wizard)

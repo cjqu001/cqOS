@@ -9,7 +9,7 @@
 - Dashboard with fixed priority order (habits → work → important) and 13 supporting widgets.
 - Launcher with full CRUD, drag/keyboard reordering, favorites, pins, custom categories, icon picker, import/export, availability dots.
 - GTD: inbox + clarify wizard, next actions by context, engage ranking (context/time/energy; deadlines vs suggested priority), waiting-for, scheduled, someday, reference, done, daily & weekly review.
-- Projects: list/kanban/timeline/calendar/attention, project dashboard with linked manuscript, Zotero collection, repo, files, emails, activity, roles and collaborator preview.
+- Projects: cards (default; quick editor with task checklist, search, import/export, archive, delete, custom order)/list/kanban/timeline/calendar/attention, project dashboard with linked manuscript, Zotero collection, repo, files, emails, activity, roles and collaborator preview.
 - Academic writing prototype, research hub (PRISMA view), Zotero library (Vancouver/APA, cite into manuscript), knowledge base (Markdown, backlinks), files (suggestions, duplicates), email (triage, email→task), calendar (week/day/agenda, time-blocking), media, GitHub, blog.
 - Command registry + deterministic interpreter; local Whisper voice via backend; browser fallback; typed fallback.
 - FastAPI backend: SQLite JSON documents, app health checks, transcription, serves the built app.
