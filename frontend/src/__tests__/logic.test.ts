@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { moveApp } from "../apps/launcher/Launcher";
 import { validateUrl } from "../apps/launcher/AppEditor";
 import { rankForEngage } from "../apps/gtd/Tasks";
+import { applyTaskEdit, taskDraft } from "../components/TaskEditor";
 import {
   projectProgress, needsAttention, taskCounts, matchesProjectSearch, applyQuickEdit, projectTasks, archiveProject, unarchiveProject,
   deleteProject, sortProjects, moveProject, nudgeProject, exportProjects, parseProjectImport, applyImport,
@@ -302,5 +303,26 @@ describe("habit tracker feed (live adapter)", async () => {
     expect(cellLabel(h, "d")).toEqual({ text: "–", tone: "missed" });
     expect(cellLabel(h, "e").text).toBe("1.5k");
     expect(cellLabel(h, "z")).toEqual({ text: "", tone: "empty" });
+  });
+});
+
+describe("task editor", () => {
+  const base: Task = { id: "x", title: "Old", status: "next", createdAt: "2026-01-01", source: "user", context: "@calls", minutes: 10, priority: 2 };
+  it("round-trips a task through the draft unchanged", () => {
+    expect(applyTaskEdit(base, taskDraft(base), "now")).toEqual({ ...base, completedAt: undefined });
+  });
+  it("trims, clears blanks and parses numbers", () => {
+    const d = { ...taskDraft(base), title: "  New title ", context: "", minutes: "abc", priority: "1" as const, due: "2026-12-10", notes: " hi " };
+    const t = applyTaskEdit(base, d, "now");
+    expect(t).toMatchObject({ title: "New title", context: undefined, minutes: undefined, priority: 1, due: "2026-12-10", notes: "hi" });
+  });
+  it("keeps the old title when the new one is blank", () => {
+    expect(applyTaskEdit(base, { ...taskDraft(base), title: "  " }, "now").title).toBe("Old");
+  });
+  it("stamps completedAt on done and clears it when reopened", () => {
+    const done = applyTaskEdit(base, { ...taskDraft(base), status: "done" }, "T1");
+    expect(done.completedAt).toBe("T1");
+    expect(applyTaskEdit(done, { ...taskDraft(done), status: "done" }, "T2").completedAt).toBe("T1");
+    expect(applyTaskEdit(done, { ...taskDraft(done), status: "next" }, "T3").completedAt).toBeUndefined();
   });
 });

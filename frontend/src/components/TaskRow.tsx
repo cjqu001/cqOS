@@ -1,4 +1,6 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
+import { TaskEditor } from "./TaskEditor";
 import { Icon } from "./Icon";
 import { DueBadge } from "./ui";
 import { store, useCollection } from "../core/store";
@@ -26,16 +28,18 @@ export function TaskRow({ task, showProject = true, compact = false }: { task: T
   const [projects] = useCollection("projects");
   const p = task.projectId ? projects.find((x) => x.id === task.projectId) : undefined;
   const done = task.status === "done";
+  const [editing, setEditing] = useState(false);
   return (
-    <li className="list-row" style={{ minHeight: compact ? 30 : 34 }}>
+    <li className="list-row task-row" style={{ minHeight: compact ? 30 : 34 }}>
       <button className={`tick ${done ? "done" : ""}`} onClick={() => toggleTask(task.id)} aria-label={done ? `Mark “${task.title}” not done` : `Complete “${task.title}”`} aria-pressed={done}>
         <Icon name="Check" size={11} strokeWidth={3} />
       </button>
       <div className="grow">
-        <div className="truncate" style={{ textDecoration: done ? "line-through" : undefined, color: done ? "var(--text-3)" : undefined }}>
+        <button type="button" className="task-title truncate" onClick={() => setEditing(true)} title="Edit task"
+          style={{ textDecoration: done ? "line-through" : undefined, color: done ? "var(--text-3)" : undefined }}>
           {task.decision && <span className="badge violet" style={{ marginRight: 6 }}>Decision</span>}
           {task.title}
-        </div>
+        </button>
         {!compact && (showProject && p || task.waitingOn) && (
           <div className="tiny muted truncate">
             {task.waitingOn && <>Waiting on {task.waitingOn}{p ? " · " : ""}</>}
@@ -47,7 +51,9 @@ export function TaskRow({ task, showProject = true, compact = false }: { task: T
         {task.context && !compact && <span className="tiny">{task.context}</span>}
         {task.minutes && <span className="tiny num">{task.minutes}m</span>}
         <DueBadge due={task.due} />
+        <button type="button" className="icon-btn sm task-edit" onClick={() => setEditing(true)} aria-label={`Edit “${task.title}”`}><Icon name="Pencil" size={13} /></button>
       </div>
+      {editing && <TaskEditor task={task} onClose={() => setEditing(false)} />}
     </li>
   );
 }

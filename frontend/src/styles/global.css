@@ -244,6 +244,14 @@ kbd {
 .list-row:first-child { border-top: none; }
 .list-row:hover { background: var(--surface-2); }
 .list-row.clickable { cursor: pointer; }
+.task-title { display: block; width: 100%; max-width: 100%; text-align: left; background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: text; }
+.task-title:hover { color: var(--accent-text); }
+.task-row .task-edit { opacity: 0; }
+.task-row:hover .task-edit, .task-row .task-edit:focus-visible { opacity: 1; }
+@media (hover: none) { .task-row .task-edit { opacity: 1; } }
+.task-editor { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+.task-editor .span-2 { grid-column: 1 / -1; }
+@media (max-width: 520px) { .task-editor { grid-template-columns: 1fr; } }
 .list-row .meta { margin-left: auto; display: flex; gap: 6px; align-items: center; flex-shrink: 0; color: var(--text-3); font-size: 12px; }
 
 /* badges */

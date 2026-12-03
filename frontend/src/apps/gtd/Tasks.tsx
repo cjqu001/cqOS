@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Icon } from "../../components/Icon";
 import { TaskRow, updateTask } from "../../components/TaskRow";
+import { TaskEditor } from "../../components/TaskEditor";
 import { DueBadge, Empty, PageHead, Panel, Tabs } from "../../components/ui";
 import { daysUntil, relativeLabel, uid } from "../../core/dates";
 import { store, useCollection } from "../../core/store";
@@ -43,6 +44,7 @@ export default function Tasks() {
   const setView = (v: View) => setParams({ view: v });
   const [engage, setEngage] = useState({ context: "any", minutes: 60, energy: "medium" as Energy });
   const [newTitle, setNewTitle] = useState("");
+  const [editTask, setEditTask] = useState<Task | null>(null);
 
   const by = (s: Task["status"]) => tasks.filter((t) => t.status === s);
   const next = by("next");
@@ -132,7 +134,7 @@ export default function Tasks() {
         <ul className="list">
           {items.map((t) => (status === "done" ? <TaskRow key={t.id} task={t} /> : (
             <li key={t.id} className="list-row">
-              <span className="grow truncate">{t.title}</span>
+              <button type="button" className="task-title grow truncate" title="Edit task" onClick={() => setEditTask(t)}>{t.title}</button>
               {t.deferUntil && <span className="badge">from {relativeLabel(t.deferUntil)}</span>}
               {status !== "reference" && <button className="btn btn-sm" onClick={() => updateTask(t.id, { status: "next" })}>Make next action</button>}
             </li>
@@ -159,6 +161,7 @@ export default function Tasks() {
         { id: "done", label: "Done", count: counts.done },
       ]} />
       {body}
+      {editTask && <TaskEditor task={editTask} onClose={() => setEditTask(null)} />}
     </div>
   );
 }
