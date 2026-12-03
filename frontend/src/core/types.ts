@@ -283,6 +283,10 @@ export interface Settings {
   projectSort?: ProjectSort;
   /** Minimal Projects page: hide stats, toolbar and the side panel. */
   projectsMinimal?: boolean;
+  /** Project page: show only the first 3 next actions. */
+  projectNextTop3?: boolean;
+  /** Project page: collapse the "Linked across the ecosystem" panel. */
+  projectLinksCollapsed?: boolean;
 }
 
 /** A user-named section on the Projects page; groups are stacked by `order`. */

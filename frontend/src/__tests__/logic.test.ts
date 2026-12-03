@@ -6,7 +6,7 @@ import { applyTaskEdit, taskDraft } from "../components/TaskEditor";
 import {
   projectProgress, needsAttention, taskCounts, matchesProjectSearch, applyQuickEdit, projectTasks, archiveProject, unarchiveProject,
   deleteProject, sortProjects, moveProject, nudgeProject, exportProjects, parseProjectImport, applyImport,
-  addGroup, renameGroup, moveGroup, sortedGroups, groupSections, setProjectGroup, moveProjectToCard, deleteGroup,
+  addGroup, renameGroup, moveGroup, sortedGroups, groupSections, setProjectGroup, moveProjectToCard, deleteGroup, moveTaskRelative,
 } from "../apps/projects/util";
 import { citeKey, formatVancouver, renderCitations } from "../apps/research/cite";
 import { triageScore } from "../apps/comms/Email";
@@ -324,5 +324,21 @@ describe("task editor", () => {
     expect(done.completedAt).toBe("T1");
     expect(applyTaskEdit(done, { ...taskDraft(done), status: "done" }, "T2").completedAt).toBe("T1");
     expect(applyTaskEdit(done, { ...taskDraft(done), status: "next" }, "T3").completedAt).toBeUndefined();
+  });
+});
+
+describe("task drag reorder", () => {
+  const mk = (id: string): Task => ({ id, title: id, status: "next", createdAt: "", source: "user" });
+  const ids = (ts: Task[]) => ts.map((t) => t.id).join("");
+  const ts = ["a", "b", "c", "d"].map(mk);
+  it("moves before or after a target", () => {
+    expect(ids(moveTaskRelative(ts, "d", "b", false))).toBe("adbc");
+    expect(ids(moveTaskRelative(ts, "a", "c", true))).toBe("bcad");
+    expect(ids(moveTaskRelative(ts, "a", "d", true))).toBe("bcda");
+  });
+  it("is a no-op for itself or unknown ids", () => {
+    expect(moveTaskRelative(ts, "b", "b", true)).toBe(ts);
+    expect(moveTaskRelative(ts, "x", "b", true)).toBe(ts);
+    expect(moveTaskRelative(ts, "a", "x", true)).toBe(ts);
   });
 });

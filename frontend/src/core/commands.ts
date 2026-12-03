@@ -242,7 +242,8 @@ export function buildCommands(apps: AppEntry[]): Command[] {
       id: "act:projects-minimal", title: "Toggle minimal projects view", group: "Actions", icon: "Minimize2",
       phrases: ["minimal mode", "minimal view", "toggle minimal mode", "minimal projects", "projects minimal mode", "hide project controls"],
       run: (ctx) => {
-        ctx.navigate("/projects");
+        const onProjects = typeof window !== "undefined" && window.location.hash.startsWith("#/projects");
+        if (!onProjects) ctx.navigate("/projects");
         return ctx.toggleProjectsMinimal ? ctx.toggleProjectsMinimal() : "Opened projects";
       },
     },

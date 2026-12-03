@@ -338,3 +338,18 @@ export function moveProjectToCard(projects: Project[], id: string, targetId: str
   const pos = new Map(ordered.map((p, i) => [p.id, i]));
   return projects.map((p) => ({ ...(p.id === id ? placed : p), order: pos.get(p.id)! }));
 }
+
+/**
+ * Move task `id` to sit just before (or after) `targetId`. Lists everywhere are
+ * filtered views of the one tasks array, so its order is the order you see.
+ */
+export function moveTaskRelative(tasks: Task[], id: string, targetId: string, after: boolean): Task[] {
+  if (id === targetId) return tasks;
+  const moving = tasks.find((t) => t.id === id);
+  if (!moving) return tasks;
+  const rest = tasks.filter((t) => t.id !== id);
+  const i = rest.findIndex((t) => t.id === targetId);
+  if (i < 0) return tasks;
+  rest.splice(after ? i + 1 : i, 0, moving);
+  return rest;
+}

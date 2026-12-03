@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { Icon } from "../../components/Icon";
 import { TaskRow } from "../../components/TaskRow";
+import { ReorderableTaskList } from "../../components/ReorderableTaskList";
 import { Avatars, Bar, DueBadge, Empty, PageHead, Panel, SourceBadge, Tabs } from "../../components/ui";
 import { agoLabel, relativeLabel, shortDate, uid } from "../../core/dates";
 import { store, useCollection } from "../../core/store";
@@ -21,7 +22,12 @@ export default function ProjectDetail() {
   const [people] = useCollection("collaborators");
   const [manuscripts] = useCollection("manuscripts");
   const [repos] = useCollection("repos");
-  const [tab, setTab] = useState<Tab>("overview");
+  const [settings, setSettings] = useCollection("settings");
+  const [tabState, setTab] = useState<Tab>("overview");
+  const minimal = !!settings.projectsMinimal;
+  const tab: Tab = minimal ? "overview" : tabState;
+  const top3 = !!settings.projectNextTop3;
+  const linksCollapsed = !!settings.projectLinksCollapsed;
   const [editing, setEditing] = useState(params.get("edit") === "1");
   const [newTask, setNewTask] = useState("");
   const [viewAs, setViewAs] = useState<string>("");
@@ -42,7 +48,7 @@ export default function ProjectDetail() {
 
   const addTask = () => {
     if (!newTask.trim()) return;
-    store.set("tasks", (ts) => [{ id: uid("t"), title: newTask.trim(), status: "next", projectId: p.id, createdAt: new Date().toISOString(), source: "user", context: "@computer" }, ...ts]);
+    store.set("tasks", (ts) => [...ts, { id: uid("t"), title: newTask.trim(), status: "next", projectId: p.id, createdAt: new Date().toISOString(), source: "user", context: "@computer" }]);
     save({ activity: [{ at: new Date().toISOString(), who: "You", text: `Added task “${newTask.trim()}”` }, ...p.activity] });
     setNewTask("");
   };
@@ -63,14 +69,21 @@ export default function ProjectDetail() {
   return (
     <div className="page">
       <div className="small muted" style={{ marginBottom: 6 }}><Link to="/projects">Projects</Link> / {p.category}</div>
-      <PageHead title={p.name} sub={<span className="row wrap" style={{ gap: 8 }}>
+      <PageHead title={p.name} sub={minimal ? undefined : <span className="row wrap" style={{ gap: 8 }}>
         <span className={`badge ${p.status === "active" ? "green" : "amber"}`}>{p.status}</span>
         <span className="badge">Priority {p.priority}</span>
         {p.deadline && <><span className="muted">Deadline</span><DueBadge due={p.deadline} /></>}
         {p.shared && <span className="badge blue"><Icon name="Users" size={11} />Shared workspace</span>}
         {attention.map((a) => <span key={a} className="badge amber">{a}</span>)}
       </span>}
-        actions={<><Avatars ids={p.collaborators} /><button className="btn" onClick={() => setEditing((v) => !v)}><Icon name="Pencil" size={14} />{editing ? "Done" : "Edit"}</button></>} />
+        actions={<>
+          {!minimal && <Avatars ids={p.collaborators} />}
+          <button className={`btn btn-ghost${minimal ? " on" : ""}`} aria-pressed={minimal} onClick={() => setSettings((s) => ({ ...s, projectsMinimal: !minimal }))}
+            title={minimal ? "Show status, tabs and side columns again" : "Hide status, tabs and side columns"}>
+            <Icon name={minimal ? "LayoutDashboard" : "Minimize2"} size={14} />{minimal ? "Full view" : "Minimal"}
+          </button>
+          <button className="btn" onClick={() => setEditing((v) => !v)}><Icon name="Pencil" size={14} />{editing ? "Done" : "Edit"}</button>
+        </>} />
 
       {editing && (
         <div className="panel" style={{ padding: 12, marginBottom: 12 }}>
@@ -89,24 +102,52 @@ export default function ProjectDetail() {
         </div>
       )}
 
-      <Tabs value={tab} onChange={setTab} items={[
+      {!minimal && <Tabs value={tab} onChange={setTab} items={[
         { id: "overview", label: "Overview" }, { id: "tasks", label: "Tasks", count: ptasks.filter((t) => !["done", "trash"].includes(t.status)).length },
         { id: "research", label: "Research & writing", count: prefs.length + (ms ? 1 : 0) }, { id: "files", label: "Files", count: pfiles.length },
         { id: "email", label: "Emails", count: pemails.length }, { id: "team", label: "Collaboration", count: team.length }, { id: "notes", label: "Notes" },
-      ]} />
+      ]} />}
 
       {tab === "overview" && (
-        <div className="grid main-side">
+        <div className={minimal ? "project-minimal" : "grid main-side"}>
           <div className="col" style={{ gap: "var(--gap)" }}>
-            <Panel title="Desired outcome" icon="Target">
+            {minimal ? (
+              <div className="doc-intro">
+                {p.outcome && <p className="doc-outcome"><Icon name="Target" size={14} className="muted" />{p.outcome}</p>}
+                {p.description && <p className="small dim">{p.description}</p>}
+                <div className="row doc-progress"><div className="grow"><Bar value={prog} color={p.color} /></div><span className="num tiny muted">{Math.round(prog * 100)}%</span></div>
+              </div>
+            ) : <Panel title="Desired outcome" icon="Target">
               <p style={{ fontSize: 14, fontWeight: 550 }}>{p.outcome}</p>
               <p className="small dim" style={{ marginTop: 6 }}>{p.description}</p>
               <div className="row" style={{ marginTop: 10 }}><span className="small muted" style={{ width: 70 }}>Progress</span><div className="grow"><Bar value={prog} color={p.color} /></div><span className="num small">{Math.round(prog * 100)}%</span></div>
+            </Panel>}
+            <Panel title={<>Next actions <span className="tiny muted num">{next.length}</span></>} icon="Compass" flush
+              actions={next.length > 3 && (
+                <button className="btn btn-ghost btn-sm" onClick={() => setSettings((s) => ({ ...s, projectNextTop3: !top3 }))}>
+                  {top3 ? `Show all ${next.length}` : "Show top 3"}
+                </button>
+              )}>
+              {next.length
+                ? <ReorderableTaskList tasks={top3 ? next.slice(0, 3) : next} />
+                : <div className="mock-banner" style={{ margin: 12 }}><Icon name="AlertTriangle" size={14} />Every active project needs a next action. Add one below.</div>}
+              {top3 && next.length > 3 && (
+                <button className="list-more" onClick={() => setSettings((s) => ({ ...s, projectNextTop3: false }))}>+ {next.length - 3} more</button>
+              )}
+              <form className="add-task-row" onSubmit={(e) => { e.preventDefault(); addTask(); }}>
+                <Icon name="Plus" size={14} className="muted" />
+                <input className="input grow" placeholder="Add a next action and press Enter" aria-label="Add a next action" value={newTask} onChange={(e) => setNewTask(e.target.value)} />
+                {newTask.trim() && <button className="btn btn-sm" type="submit">Add</button>}
+              </form>
             </Panel>
-            <Panel title="Next action" icon="Compass" flush>
-              {next.length ? <ul className="list">{next.slice(0, 3).map((t) => <TaskRow key={t.id} task={t} showProject={false} />)}</ul> : <div className="mock-banner" style={{ margin: 12 }}><Icon name="AlertTriangle" size={14} />Every active project needs a next action. Add one in Tasks.</div>}
-            </Panel>
-            <Panel title="Milestones" icon="Milestone" flush>
+            {minimal && (
+              <Panel title="Notes" icon="NotebookPen">
+                <textarea className="textarea doc-notes" rows={Math.min(24, Math.max(4, (p.notes || "").split("\n").length + 1))} value={p.notes}
+                  placeholder="Write anything about this project: plans, decisions, links. Saves as you type." aria-label="Project notes"
+                  onChange={(e) => save({ notes: e.target.value })} />
+              </Panel>
+            )}
+            {(!minimal || p.milestones.length > 0) && <Panel title="Milestones" icon="Milestone" flush>
               <ul className="list">
                 {p.milestones.map((m) => (
                   <li key={m.id} className="list-row">
@@ -117,8 +158,13 @@ export default function ProjectDetail() {
                   </li>
                 ))}
               </ul>
-            </Panel>
-            <Panel title="Linked across the ecosystem" icon="Network">
+            </Panel>}
+            <Panel title="Linked across the ecosystem" icon="Network" className={linksCollapsed ? "panel-collapsed" : undefined}
+              actions={<button className="icon-btn sm" aria-expanded={!linksCollapsed} aria-label={linksCollapsed ? "Expand linked items" : "Collapse linked items"}
+                onClick={() => setSettings((s) => ({ ...s, projectLinksCollapsed: !linksCollapsed }))}>
+                <Icon name={linksCollapsed ? "ChevronRight" : "ChevronDown"} size={15} />
+              </button>}>
+              {!linksCollapsed && <>
               <div className="grid cols-3" style={{ gap: 8 }}>
                 <LinkCard icon="PenLine" label="Manuscript" value={ms ? ms.title.slice(0, 48) + "…" : "—"} to={ms ? `/writing/${ms.id}` : undefined} />
                 <LinkCard icon="Library" label="Zotero collection" value={p.zoteroCollection ? `${p.zoteroCollection} (${prefs.length})` : "—"} to={p.zoteroCollection ? `/zotero?collection=${encodeURIComponent(p.zoteroCollection)}` : undefined} />
@@ -128,9 +174,10 @@ export default function ProjectDetail() {
                 <LinkCard icon="Hourglass" label="Waiting for" value={`${ptasks.filter((t) => t.status === "waiting").length} items`} to="/tasks?view=waiting" />
               </div>
               <p className="tiny muted" style={{ marginTop: 8 }}>The project stores references (ids, URLs, collection names) — source files stay in Zotero, the NAS, GitHub and email.</p>
+              </>}
             </Panel>
           </div>
-          <div className="col" style={{ gap: "var(--gap)" }}>
+          {!minimal && <div className="col" style={{ gap: "var(--gap)" }}>
             <Panel title="AI summary" icon="Sparkles" actions={<SourceBadge source="mock" />}>
               <p className="small" style={{ lineHeight: 1.6 }}>{p.summary || "No summary yet."}</p>
               <p className="tiny muted" style={{ marginTop: 6 }}>Phase 6: generated by a local model (Ollama) from tasks, activity, emails and manuscript changes.</p>
@@ -146,7 +193,7 @@ export default function ProjectDetail() {
               </ul>
               {!p.activity.length && <Empty>No activity yet</Empty>}
             </Panel>
-          </div>
+          </div>}
         </div>
       )}
 
@@ -155,7 +202,7 @@ export default function ProjectDetail() {
           {(["next", "waiting", "scheduled", "done"] as const).map((s) => {
             const list = ptasks.filter((t) => t.status === s);
             if (!list.length) return null;
-            return (<div key={s}><div className="tiny muted" style={{ padding: "8px 12px 2px", textTransform: "uppercase", fontWeight: 600, letterSpacing: ".05em" }}>{s}</div><ul className="list">{list.map((t) => <TaskRow key={t.id} task={t} showProject={false} />)}</ul></div>);
+            return (<div key={s}><div className="tiny muted" style={{ padding: "8px 12px 2px", textTransform: "uppercase", fontWeight: 600, letterSpacing: ".05em" }}>{s}</div>{s === "done" ? <ul className="list">{list.map((t) => <TaskRow key={t.id} task={t} showProject={false} />)}</ul> : <ReorderableTaskList tasks={list} />}</div>);
           })}
         </Panel>
       )}

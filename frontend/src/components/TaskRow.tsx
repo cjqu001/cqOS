@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type LiHTMLAttributes } from "react";
 import { Link } from "react-router-dom";
 import { TaskEditor } from "./TaskEditor";
 import { Icon } from "./Icon";
@@ -24,13 +24,20 @@ const KIND_ICON: Record<string, string> = {
 };
 export const kindIcon = (k?: string) => KIND_ICON[k ?? "thought"] ?? "Circle";
 
-export function TaskRow({ task, showProject = true, compact = false }: { task: Task; showProject?: boolean; compact?: boolean }) {
+export function TaskRow({ task, showProject = true, compact = false, rowProps, grip = false }: {
+  task: Task; showProject?: boolean; compact?: boolean;
+  /** Extra props for the row element (drag-and-drop handlers, classes). */
+  rowProps?: LiHTMLAttributes<HTMLLIElement>;
+  /** Show a drag handle at the left edge. */
+  grip?: boolean;
+}) {
   const [projects] = useCollection("projects");
   const p = task.projectId ? projects.find((x) => x.id === task.projectId) : undefined;
   const done = task.status === "done";
   const [editing, setEditing] = useState(false);
   return (
-    <li className="list-row task-row" style={{ minHeight: compact ? 30 : 34 }}>
+    <li {...rowProps} className={`list-row task-row ${rowProps?.className ?? ""}`} style={{ minHeight: compact ? 30 : 34 }}>
+      {grip && <span className="task-grip" aria-hidden="true"><Icon name="GripVertical" size={14} /></span>}
       <button className={`tick ${done ? "done" : ""}`} onClick={() => toggleTask(task.id)} aria-label={done ? `Mark “${task.title}” not done` : `Complete “${task.title}”`} aria-pressed={done}>
         <Icon name="Check" size={11} strokeWidth={3} />
       </button>

@@ -19,12 +19,6 @@ export interface TaskDraft {
   waitingOn: string;
 }
 
-export const TASK_STATUSES: { id: TaskStatus; label: string }[] = [
-  { id: "inbox", label: "Inbox" }, { id: "next", label: "Next action" }, { id: "waiting", label: "Waiting for" },
-  { id: "scheduled", label: "Scheduled" }, { id: "someday", label: "Someday / maybe" }, { id: "reference", label: "Reference" },
-  { id: "done", label: "Done" },
-];
-export const CONTEXTS = ["@computer", "@calls", "@office", "@home", "@errands", "@clinic"];
 
 export function taskDraft(t: Task): TaskDraft {
   return {
@@ -89,24 +83,10 @@ export function TaskEditor({ task, onClose }: { task: Task; onClose: () => void 
           <label className="field span-2"><span>Notes</span>
             <textarea className="textarea" rows={3} value={d.notes} onChange={(e) => set("notes", e.target.value)} />
           </label>
-          <label className="field"><span>List</span>
-            <select className="input" value={d.status} onChange={(e) => set("status", e.target.value as TaskStatus)}>
-              {TASK_STATUSES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
-            </select>
-          </label>
           <label className="field"><span>Project</span>
             <select className="input" value={d.projectId} onChange={(e) => set("projectId", e.target.value)}>
               <option value="">No project</option>
               {pickable.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </select>
-          </label>
-          <label className="field"><span>Context</span>
-            <input className="input" list="task-contexts" placeholder="@computer" value={d.context} onChange={(e) => set("context", e.target.value)} />
-            <datalist id="task-contexts">{CONTEXTS.map((c) => <option key={c} value={c} />)}</datalist>
-          </label>
-          <label className="field"><span>Priority</span>
-            <select className="input" value={d.priority} onChange={(e) => set("priority", e.target.value as TaskDraft["priority"])}>
-              <option value="">None</option><option value="1">1 · high</option><option value="2">2 · medium</option><option value="3">3 · low</option>
             </select>
           </label>
           <label className="field"><span>Hard deadline</span>
@@ -117,11 +97,6 @@ export function TaskEditor({ task, onClose }: { task: Task; onClose: () => void 
           </label>
           <label className="field"><span>Minutes</span>
             <input className="input" type="number" min={1} step={5} value={d.minutes} onChange={(e) => set("minutes", e.target.value)} />
-          </label>
-          <label className="field"><span>Energy</span>
-            <select className="input" value={d.energy} onChange={(e) => set("energy", e.target.value as TaskDraft["energy"])}>
-              <option value="">Any</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option>
-            </select>
           </label>
           {d.status === "waiting" && (
             <label className="field span-2"><span>Waiting on</span>
