@@ -287,6 +287,10 @@ export interface Settings {
   projectNextTop3?: boolean;
   /** Project page: collapse the "Linked across the ecosystem" panel. */
   projectLinksCollapsed?: boolean;
+  /** Google Calendar's embed address (a reference; events stay in Google). */
+  googleCalendarEmbed?: string;
+  /** Calendar page: show Google's embedded view or the CQ OS calendar. */
+  calendarSource?: "google" | "cqos";
 }
 
 /** A user-named section on the Projects page; groups are stacked by `order`. */

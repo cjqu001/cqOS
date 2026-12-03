@@ -8,6 +8,7 @@ import { daysUntil, relativeLabel, uid } from "../../core/dates";
 import { store, useCollection } from "../../core/store";
 import type { Energy, Task } from "../../core/types";
 import { CONTEXTS } from "./Inbox";
+import { parseContext } from "../../core/contexts";
 
 type View = "next" | "engage" | "important" | "waiting" | "scheduled" | "deadlines" | "someday" | "reference" | "done";
 
@@ -55,8 +56,9 @@ export default function Tasks() {
   };
 
   const addNext = () => {
-    if (!newTitle.trim()) return;
-    store.set("tasks", (ts) => [{ id: uid("t"), title: newTitle.trim(), status: "next", createdAt: new Date().toISOString(), source: "user", context: "@computer" }, ...ts]);
+    const { title, context } = parseContext(newTitle);
+    if (!title) return;
+    store.set("tasks", (ts) => [{ id: uid("t"), title, status: "next", createdAt: new Date().toISOString(), source: "user", ...(context ? { context } : {}) }, ...ts]);
     setNewTitle("");
   };
 
@@ -148,7 +150,7 @@ export default function Tasks() {
   return (
     <div className="page">
       <PageHead title="Tasks" icon="ListChecks" sub="Getting Things Done lists. Habits live separately; projects link to their next actions."
-        actions={<div className="row"><input className="input" style={{ width: 280 }} placeholder="New next action…" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addNext()} aria-label="New next action" /><button className="btn btn-primary" onClick={addNext}><Icon name="Plus" size={14} />Add</button></div>} />
+        actions={<div className="row"><input className="input" style={{ width: 280 }} placeholder="New next action… (add @calls etc.)" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addNext()} aria-label="New next action" /><button className="btn btn-primary" onClick={addNext}><Icon name="Plus" size={14} />Add</button></div>} />
       <Tabs value={view} onChange={setView} items={[
         { id: "next", label: "Next actions", count: counts.next },
         { id: "engage", label: <><Icon name="Compass" size={13} />Engage</> },

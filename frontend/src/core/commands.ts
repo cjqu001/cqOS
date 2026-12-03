@@ -248,6 +248,11 @@ export function buildCommands(apps: AppEntry[]): Command[] {
       },
     },
     {
+      id: "act:google-calendar", title: "Show Google Calendar", group: "Actions", icon: "CalendarDays",
+      phrases: ["google calendar", "open google calendar", "show google calendar", "show my google calendar"],
+      run: (ctx) => { ctx.navigate("/calendar?source=google"); return "Opened Google Calendar"; },
+    },
+    {
       id: "act:daily-review", title: "Start daily review", group: "Actions", icon: "Sun",
       phrases: ["daily review", "start daily review"],
       run: (ctx) => { ctx.navigate("/review?mode=daily"); return "Started daily review"; },

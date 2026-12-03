@@ -7,7 +7,9 @@ import { useOS } from "../../core/os";
 import { store, useCollection } from "../../core/store";
 import type { Energy, Project, Task } from "../../core/types";
 
-export const CONTEXTS = ["@computer", "@calls", "@office", "@home", "@errands", "@clinic", "@anywhere"];
+import { CONTEXTS } from "../../core/contexts";
+
+export { CONTEXTS };
 
 type Step = "what" | "actionable" | "non" | "twomin" | "how" | "details";
 

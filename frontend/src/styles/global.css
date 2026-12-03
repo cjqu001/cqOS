@@ -256,6 +256,15 @@ kbd {
 .task-row.dragging { opacity: 0.4; }
 .task-row.drop-before { box-shadow: inset 0 2px 0 var(--accent); }
 .task-row.drop-after { box-shadow: inset 0 -2px 0 var(--accent); }
+.context-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.context-chips .chip { font: inherit; font-size: 11.5px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text-2); cursor: pointer; }
+.context-chips .chip:hover { border-color: var(--accent); color: var(--text); }
+.context-chips .chip.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); }
+.quick-add { flex-direction: column; align-items: stretch !important; }
+.quick-add .context-chips { padding: 2px 0 2px 22px; }
+.add-task-row.top { border-top: 0; border-bottom: 1px solid var(--border); }
+.gcal-frame { width: 100%; height: calc(100vh - 150px); min-height: 520px; border: 1px solid var(--border); border-radius: var(--radius, 8px); background: #fff; display: block; }
+.gcal-steps { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; line-height: 1.5; }
 .add-task-row { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-top: 1px solid var(--border); }
 .add-task-row .input { border-color: transparent; background: transparent; }
 .add-task-row .input:hover, .add-task-row .input:focus { border-color: var(--border); background: var(--surface); }

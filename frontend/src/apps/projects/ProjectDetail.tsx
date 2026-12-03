@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { Icon } from "../../components/Icon";
 import { TaskRow } from "../../components/TaskRow";
 import { ReorderableTaskList } from "../../components/ReorderableTaskList";
+import { QuickAddTask } from "../../components/QuickAddTask";
 import { Avatars, Bar, DueBadge, Empty, PageHead, Panel, SourceBadge, Tabs } from "../../components/ui";
 import { agoLabel, relativeLabel, shortDate, uid } from "../../core/dates";
 import { store, useCollection } from "../../core/store";
@@ -29,7 +30,6 @@ export default function ProjectDetail() {
   const top3 = !!settings.projectNextTop3;
   const linksCollapsed = !!settings.projectLinksCollapsed;
   const [editing, setEditing] = useState(params.get("edit") === "1");
-  const [newTask, setNewTask] = useState("");
   const [viewAs, setViewAs] = useState<string>("");
   const p = projects.find((x) => x.id === id);
   if (!p) return <div className="page"><Empty>Project not found. <Link to="/projects">All projects</Link></Empty></div>;
@@ -46,11 +46,9 @@ export default function ProjectDetail() {
   const attention = needsAttention(p, tasks);
   const prog = projectProgress(p, tasks);
 
-  const addTask = () => {
-    if (!newTask.trim()) return;
-    store.set("tasks", (ts) => [...ts, { id: uid("t"), title: newTask.trim(), status: "next", projectId: p.id, createdAt: new Date().toISOString(), source: "user", context: "@computer" }]);
-    save({ activity: [{ at: new Date().toISOString(), who: "You", text: `Added task “${newTask.trim()}”` }, ...p.activity] });
-    setNewTask("");
+  const addTask = (title: string, context?: string) => {
+    store.set("tasks", (ts) => [...ts, { id: uid("t"), title, status: "next", projectId: p.id, createdAt: new Date().toISOString(), source: "user", ...(context ? { context } : {}) }]);
+    save({ activity: [{ at: new Date().toISOString(), who: "You", text: `Added task “${title}”` }, ...p.activity] });
   };
 
   const setRole = (cid: string, role: AccessRole | "none") => {
@@ -134,11 +132,7 @@ export default function ProjectDetail() {
               {top3 && next.length > 3 && (
                 <button className="list-more" onClick={() => setSettings((s) => ({ ...s, projectNextTop3: false }))}>+ {next.length - 3} more</button>
               )}
-              <form className="add-task-row" onSubmit={(e) => { e.preventDefault(); addTask(); }}>
-                <Icon name="Plus" size={14} className="muted" />
-                <input className="input grow" placeholder="Add a next action and press Enter" aria-label="Add a next action" value={newTask} onChange={(e) => setNewTask(e.target.value)} />
-                {newTask.trim() && <button className="btn btn-sm" type="submit">Add</button>}
-              </form>
+              <QuickAddTask onAdd={addTask} />
             </Panel>
             {minimal && (
               <Panel title="Notes" icon="NotebookPen">
@@ -198,7 +192,8 @@ export default function ProjectDetail() {
       )}
 
       {tab === "tasks" && (
-        <Panel title="Project tasks" icon="ListChecks" flush actions={<div className="row"><input className="input" style={{ width: 260 }} placeholder="Add a task…" value={newTask} onChange={(e) => setNewTask(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addTask()} /><button className="btn" onClick={addTask}><Icon name="Plus" size={14} /></button></div>}>
+        <Panel title="Project tasks" icon="ListChecks" flush>
+          <QuickAddTask onAdd={addTask} placeholder="Add a task and press Enter" className="add-task-row top" />
           {(["next", "waiting", "scheduled", "done"] as const).map((s) => {
             const list = ptasks.filter((t) => t.status === s);
             if (!list.length) return null;

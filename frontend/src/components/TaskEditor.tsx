@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Icon } from "./Icon";
+import { ContextChips } from "./ContextChips";
 import { store, useCollection } from "../core/store";
 import type { Energy, Task, TaskStatus } from "../core/types";
 
@@ -89,6 +90,9 @@ export function TaskEditor({ task, onClose }: { task: Task; onClose: () => void 
               {pickable.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
           </label>
+          <div className="field span-2"><span>Context <span className="muted" style={{ fontWeight: 400 }}>(where or with what you can do it)</span></span>
+            <ContextChips label="" value={d.context} onChange={(v) => set("context", v)} />
+          </div>
           <label className="field"><span>Hard deadline</span>
             <input className="input" type="date" value={d.due} onChange={(e) => set("due", e.target.value)} />
           </label>

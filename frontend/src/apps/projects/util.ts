@@ -65,7 +65,7 @@ export function applyQuickEdit(
     .filter((i) => !i.id && !i.removed && i.title.trim())
     .map((i): Task => ({
       id: makeId(), title: i.title.trim(), status: i.done ? "done" : "next", projectId: project.id,
-      createdAt: now, source: "user", context: "@computer", ...(i.done ? { completedAt: now } : {}),
+      createdAt: now, source: "user", ...(i.done ? { completedAt: now } : {}),
     }));
   return { project: { ...project, name: draft.name.trim() || project.name, description: draft.description }, tasks: [...created, ...updated] };
 }
@@ -207,7 +207,7 @@ export function parseProjectImport(json: unknown, now = new Date().toISOString()
       const id = `pm-${raw.id}`; // stable, so importing the same backup again updates instead of duplicating
       projects.push(newProject({ id, name: raw.name, description: raw.notes ?? "", activity: [{ at: now, who: "You", text: "Imported from Project Manager" }] }, now));
       raw.tasks.forEach((t, i) => tasks.push({
-        id: `${id}-t${i}`, title: t.text, status: t.done ? "done" : "next", projectId: id, createdAt: now, source: "user", context: "@computer",
+        id: `${id}-t${i}`, title: t.text, status: t.done ? "done" : "next", projectId: id, createdAt: now, source: "user",
         ...(t.done ? { completedAt: now } : {}),
       }));
     }

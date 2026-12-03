@@ -3,6 +3,7 @@ import { moveApp } from "../apps/launcher/Launcher";
 import { validateUrl } from "../apps/launcher/AppEditor";
 import { rankForEngage } from "../apps/gtd/Tasks";
 import { applyTaskEdit, taskDraft } from "../components/TaskEditor";
+import { completeContext, contextSuggestions, parseContext } from "../core/contexts";
 import {
   projectProgress, needsAttention, taskCounts, matchesProjectSearch, applyQuickEdit, projectTasks, archiveProject, unarchiveProject,
   deleteProject, sortProjects, moveProject, nudgeProject, exportProjects, parseProjectImport, applyImport,
@@ -11,6 +12,7 @@ import {
 import { citeKey, formatVancouver, renderCitations } from "../apps/research/cite";
 import { triageScore } from "../apps/comms/Email";
 import { findFreeSlot } from "../apps/comms/Calendar";
+import { parseGoogleCalendarEmbed } from "../apps/comms/googleEmbed";
 import { toMarkdown, wordCount } from "../apps/writing/Writing";
 import { buildBriefing } from "../core/briefing";
 import { searchAll } from "../core/search";
@@ -340,5 +342,52 @@ describe("task drag reorder", () => {
     expect(moveTaskRelative(ts, "b", "b", true)).toBe(ts);
     expect(moveTaskRelative(ts, "x", "b", true)).toBe(ts);
     expect(moveTaskRelative(ts, "a", "x", true)).toBe(ts);
+  });
+});
+
+describe("task contexts", () => {
+  it("pulls a typed @context out of the title", () => {
+    expect(parseContext("call the dean @calls")).toEqual({ title: "call the dean", context: "@calls" });
+    expect(parseContext("@Errands pick up badge")).toEqual({ title: "pick up badge", context: "@errands" });
+    expect(parseContext("buy milk")).toEqual({ title: "buy milk" });
+    expect(parseContext("email bob@example.com")).toEqual({ title: "email bob@example.com" });
+  });
+  it("keeps a context that is not in the list", () => {
+    expect(parseContext("print poster @library")).toEqual({ title: "print poster", context: "@library" });
+  });
+  it("suggests contexts for a trailing @partial and completes it", () => {
+    expect(contextSuggestions("call dean @ca")).toEqual(["@calls"]);
+    expect(contextSuggestions("call dean @")).toHaveLength(7);
+    expect(contextSuggestions("call dean")).toEqual([]);
+    expect(contextSuggestions("call @calls")).toEqual([]);
+    expect(completeContext("call dean @ca", "@calls")).toBe("call dean @calls ");
+  });
+});
+
+describe("Google Calendar embed", () => {
+  const base = "https://calendar.google.com/calendar/embed";
+  it("accepts the public URL and adds a time zone", () => {
+    const r = parseGoogleCalendarEmbed(`${base}?src=me%40gmail.com`, "America/New_York");
+    expect(r).toEqual({ ok: true, url: `${base}?src=me%40gmail.com&ctz=America%2FNew_York` });
+  });
+  it("keeps an existing time zone", () => {
+    const r = parseGoogleCalendarEmbed(`${base}?src=a%40b.com&ctz=Europe%2FLondon`, "America/New_York");
+    expect(r.ok && r.url).toBe(`${base}?src=a%40b.com&ctz=Europe%2FLondon`);
+  });
+  it("pulls the address out of the iframe embed code", () => {
+    const r = parseGoogleCalendarEmbed(`<iframe src="${base}?src=a%40b.com&amp;ctz=UTC" style="border: 0" width="800"></iframe>`);
+    expect(r.ok && r.url).toBe(`${base}?src=a%40b.com&ctz=UTC`);
+  });
+  it("builds the URL from a bare calendar ID", () => {
+    const r = parseGoogleCalendarEmbed("abc123@group.calendar.google.com");
+    expect(r.ok && r.url).toBe(`${base}?src=abc123%40group.calendar.google.com`);
+  });
+  it("refuses the secret iCal address, other sites and junk", () => {
+    expect(parseGoogleCalendarEmbed("https://calendar.google.com/calendar/ical/x%40y.com/private-abc/basic.ics").ok).toBe(false);
+    expect(parseGoogleCalendarEmbed("https://evil.example/calendar/embed?src=x").ok).toBe(false);
+    expect(parseGoogleCalendarEmbed("http://calendar.google.com/calendar/embed?src=x").ok).toBe(false);
+    expect(parseGoogleCalendarEmbed(`${base}?mode=WEEK`).ok).toBe(false);
+    expect(parseGoogleCalendarEmbed("hello").ok).toBe(false);
+    expect(parseGoogleCalendarEmbed("  ").ok).toBe(false);
   });
 });

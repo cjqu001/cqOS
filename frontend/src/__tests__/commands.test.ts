@@ -45,6 +45,12 @@ describe("interpret — variations", () => {
     for (const t of ["minimal mode", "turn on minimal mode", "minimal view", "hide project controls"]) expect(id(t)).toBe("act:projects-minimal");
     expect(id("projects")).toBe("nav:/projects");
   });
+  it("opens Google Calendar without stealing plain calendar phrases", () => {
+    expect(id("open google calendar")).toBe("act:google-calendar");
+    expect(id("show my google calendar")).toBe("act:google-calendar");
+    expect(id("calendar")).toBe("nav:/calendar");
+    expect(id("show my agenda")).toBe("nav:/calendar");
+  });
   it("returns null for nonsense", () => {
     expect(interpret("purple elephant marmalade", commands)).toBeNull();
     expect(interpret("", commands)).toBeNull();
