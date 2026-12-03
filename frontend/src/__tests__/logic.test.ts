@@ -5,6 +5,7 @@ import { rankForEngage } from "../apps/gtd/Tasks";
 import {
   projectProgress, needsAttention, taskCounts, matchesProjectSearch, applyQuickEdit, projectTasks, archiveProject, unarchiveProject,
   deleteProject, sortProjects, moveProject, nudgeProject, exportProjects, parseProjectImport, applyImport,
+  addGroup, renameGroup, moveGroup, sortedGroups, groupSections, setProjectGroup, moveProjectToCard, deleteGroup,
 } from "../apps/projects/util";
 import { citeKey, formatVancouver, renderCitations } from "../apps/research/cite";
 import { triageScore } from "../apps/comms/Email";
@@ -149,6 +150,94 @@ describe("projects", () => {
     expect(() => parseProjectImport({ projects: [] })).toThrow(/list of projects/);
     expect(() => parseProjectImport([])).toThrow(/list of projects/);
     expect(() => parseProjectImport([{ id: "x", name: "y", tasks: [{ text: 1 }] }])).toThrow(/isn't a CQ OS/);
+  });
+});
+
+describe("project groups", () => {
+  const projects = seed.seedProjects();
+  const tasks = seed.seedTasks();
+  const ids = (ps: { id: string }[]) => ps.map((p) => p.id);
+  const [p1, p2, p3] = projects;
+
+  it("adds, renames and reorders groups", () => {
+    let g = addGroup([], "Work", "g1");
+    g = addGroup(g, "  Home ", "g2");
+    g = addGroup(g, "", "g3");
+    expect(sortedGroups(g).map((x) => x.name)).toEqual(["Work", "Home", "New group"]);
+    expect(renameGroup(g, "g1", "  ")).toBe(g); // blank names are ignored
+    g = renameGroup(g, "g1", "Clinic");
+    g = moveGroup(g, "g3", -1);
+    expect(sortedGroups(g).map((x) => x.id)).toEqual(["g1", "g3", "g2"]);
+    expect(moveGroup(g, "g1", -1)).toBe(g); // already at the top
+  });
+
+  it("splits projects into sections, Ungrouped last and only when needed", () => {
+    expect(groupSections(projects, [])).toEqual([{ group: null, projects }]);
+    const groups = addGroup(addGroup([], "A", "a"), "B", "b");
+    let ps = setProjectGroup(projects, p1.id, "b");
+    ps = setProjectGroup(ps, p2.id, "a");
+    const sorted = sortProjects(ps, tasks, "custom");
+    const sec = groupSections(sorted, groups);
+    expect(sec.map((s) => s.group?.id ?? null)).toEqual(["a", "b", null]);
+    expect(ids(sec[0].projects)).toEqual([p2.id]);
+    expect(ids(sec[1].projects)).toEqual([p1.id]);
+    expect(sec[2].projects).toHaveLength(projects.length - 2);
+    // A project pointing at a deleted group falls back to Ungrouped.
+    const orphan = groupSections(sorted.map((p) => (p.id === p1.id ? { ...p, groupId: "gone" } : p)), groups);
+    expect(ids(orphan[2].projects)).toContain(p1.id);
+    // Fully grouped: no Ungrouped section.
+    const all = groupSections(sorted.map((p) => ({ ...p, groupId: "a" })), groups);
+    expect(all.map((s) => s.group?.id)).toEqual(["a", "b"]);
+  });
+
+  it("appends a project to the end of its new group and supports Ungrouped", () => {
+    let ps = setProjectGroup(projects, p1.id, "a");
+    ps = setProjectGroup(ps, p3.id, "a");
+    const inA = sortProjects(ps, tasks, "custom").filter((p) => p.groupId === "a");
+    expect(ids(inA)).toEqual([p1.id, p3.id]);
+    const back = setProjectGroup(ps, p1.id, undefined);
+    expect(back.find((p) => p.id === p1.id)).not.toHaveProperty("groupId");
+    expect(new Set(back.map((p) => p.order)).size).toBe(projects.length); // orders stay unique
+  });
+
+  it("dragging onto a card takes its place and its group", () => {
+    const ps = setProjectGroup(projects, p2.id, "a");
+    const r = moveProjectToCard(ps, p1.id, p2.id);
+    expect(r.find((p) => p.id === p1.id)!.groupId).toBe("a");
+    const inA = sortProjects(r, tasks, "custom").filter((p) => p.groupId === "a");
+    expect(ids(inA)).toEqual([p1.id, p2.id]);
+    const out = moveProjectToCard(r, p1.id, p3.id);
+    expect(out.find((p) => p.id === p1.id)).not.toHaveProperty("groupId");
+  });
+
+  it("deleting a group keeps its projects (Ungrouped)", () => {
+    const groups = addGroup([], "A", "a");
+    const ps = setProjectGroup(projects, p1.id, "a");
+    const r = deleteGroup(groups, ps, "a");
+    expect(r.groups).toEqual([]);
+    expect(r.projects).toHaveLength(projects.length);
+    expect(r.projects.find((p) => p.id === p1.id)).not.toHaveProperty("groupId");
+  });
+
+  it("carries groups through export/import by name", () => {
+    const groups = addGroup([], "Clinic", "g-local");
+    const ps = setProjectGroup(projects, p1.id, "g-local");
+    const data = JSON.parse(JSON.stringify(exportProjects(ps.filter((p) => p.id === p1.id), tasks, groups)));
+    expect(data[0].group).toBe("Clinic");
+    expect(data[0]).not.toHaveProperty("groupId");
+    const imp = parseProjectImport(data);
+    // Into an install with a same-named group (different case): reuse it.
+    const existing = [{ id: "g-other", name: "clinic", order: 0 }];
+    const r1 = applyImport(projects, tasks, imp, "merge", existing, () => "new");
+    expect(r1.groups).toEqual(existing);
+    expect(r1.projects.find((p) => p.id === p1.id)!.groupId).toBe("g-other");
+    // Into an install without it: create the group.
+    const r2 = applyImport(projects, tasks, imp, "merge", [], () => "g-new");
+    expect(r2.groups).toEqual([{ id: "g-new", name: "Clinic", order: 0 }]);
+    expect(r2.projects.find((p) => p.id === p1.id)!.groupId).toBe("g-new");
+    // A file without groups leaves a project's local group alone.
+    const plain = parseProjectImport(JSON.parse(JSON.stringify(exportProjects([p1], tasks))));
+    expect(applyImport(ps, tasks, plain, "merge", groups).projects.find((p) => p.id === p1.id)!.groupId).toBe("g-local");
   });
 });
 

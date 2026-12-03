@@ -108,6 +108,11 @@ export function OSProvider({ children }: { children: ReactNode }) {
     capture: (text: string, kind?: "voice" | "thought") => capture(text, kind),
     search: (q: string) => setPalette({ open: true, query: q }),
     speak: settings.voiceFeedback ? speak : undefined,
+    toggleProjectsMinimal: () => {
+      const on = !store.get("settings").projectsMinimal;
+      store.set("settings", (s) => ({ ...s, projectsMinimal: on }));
+      return on ? "Minimal projects view on" : "Full projects view on";
+    },
     logHabit: (arg: string) => {
       const habits = liveHabits();
       if (!habits.length) return "Habit logging needs your Habit Tracker connected (backend running + URL in the launcher)";

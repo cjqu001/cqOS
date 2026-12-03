@@ -14,6 +14,8 @@ export interface CommandContext {
   speak?: (text: string) => void;
   /** Log a habit in the user's Habit Tracker; returns the spoken/shown result. */
   logHabit?: (arg: string) => string;
+  /** Turn the minimal Projects page on/off; returns the result text. */
+  toggleProjectsMinimal?: () => string;
 }
 
 export interface Command {
@@ -235,6 +237,14 @@ export function buildCommands(apps: AppEntry[]): Command[] {
       id: "act:briefing", title: "Start my day (briefing)", group: "Actions", icon: "Sunrise",
       phrases: ["start my day", "morning briefing", "briefing", "daily briefing", "read me my schedule", "read my schedule"],
       run: (ctx) => { ctx.navigate("/?briefing=1"); return "Opened today's briefing"; },
+    },
+    {
+      id: "act:projects-minimal", title: "Toggle minimal projects view", group: "Actions", icon: "Minimize2",
+      phrases: ["minimal mode", "minimal view", "toggle minimal mode", "minimal projects", "projects minimal mode", "hide project controls"],
+      run: (ctx) => {
+        ctx.navigate("/projects");
+        return ctx.toggleProjectsMinimal ? ctx.toggleProjectsMinimal() : "Opened projects";
+      },
     },
     {
       id: "act:daily-review", title: "Start daily review", group: "Actions", icon: "Sun",

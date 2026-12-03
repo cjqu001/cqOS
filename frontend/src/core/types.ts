@@ -135,6 +135,8 @@ export interface Project {
   shared: boolean;
   /** Position in "My order" (lower first). Unset projects follow, in stored order. */
   order?: number;
+  /** Named group the project is shown under on the Projects page (unset = Ungrouped). */
+  groupId?: string;
   /** Status to restore when an archived project is unarchived. */
   statusBeforeArchive?: Exclude<ProjectStatus, "archived">;
 }
@@ -279,6 +281,16 @@ export interface Settings {
   /** Projects page: the view it opens on and how projects are ordered. */
   projectView?: string;
   projectSort?: ProjectSort;
+  /** Minimal Projects page: hide stats, toolbar and the side panel. */
+  projectsMinimal?: boolean;
+}
+
+/** A user-named section on the Projects page; groups are stacked by `order`. */
+export interface ProjectGroup {
+  id: string;
+  name: string;
+  order: number;
+  collapsed?: boolean;
 }
 
 export type ProjectSort = "custom" | "priority" | "deadline" | "name" | "progress";

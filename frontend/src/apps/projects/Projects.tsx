@@ -31,6 +31,11 @@ export default function Projects() {
   const [cat, setCat] = useState("all");
   const [showDone, setShowDone] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
+  const [groups] = useCollection("projectGroups");
+  const minimal = !!settings.projectsMinimal;
+  const [controlsOpen, setControlsOpen] = useState(false);
+  const showControls = !minimal || controlsOpen;
+  const filtersOn = !!query.trim() || cat !== "all" || showArchived || showDone;
   const [drag, setDrag] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
   const [pending, setPending] = useState<ImportResult | null>(null);
@@ -47,7 +52,7 @@ export default function Projects() {
   const archivedCount = projects.filter((p) => p.status === "archived").length;
 
   const exportJson = () => {
-    const url = URL.createObjectURL(new Blob([JSON.stringify(exportProjects(filtered, tasks), null, 2)], { type: "application/json" }));
+    const url = URL.createObjectURL(new Blob([JSON.stringify(exportProjects(filtered, tasks, groups), null, 2)], { type: "application/json" }));
     const a = document.createElement("a");
     a.href = url;
     a.download = `cq-os-projects-${isoDate()}.json`;
@@ -70,7 +75,8 @@ export default function Projects() {
   };
   const runImport = (mode: "merge" | "replace") => {
     if (!pending) return;
-    const r = applyImport(store.get("projects"), store.get("tasks"), pending, mode);
+    const r = applyImport(store.get("projects"), store.get("tasks"), pending, mode, store.get("projectGroups"), () => uid("g"));
+    store.set("projectGroups", () => r.groups);
     store.set("tasks", () => r.tasks);
     store.set("projects", () => r.projects);
     setNotice({ ok: true, text: `Imported ${pending.projects.length} project${pending.projects.length === 1 ? "" : "s"} and ${pending.tasks.length} task${pending.tasks.length === 1 ? "" : "s"} (${mode === "merge" ? "merged" : "replaced all"}).` });
@@ -88,7 +94,7 @@ export default function Projects() {
 
   let body: React.ReactNode;
   if (view === "cards") {
-    body = <ProjectCards projects={filtered} tasks={tasks} query={query} sort={sort} onSortCustom={() => setSort("custom")} />;
+    body = <ProjectCards projects={filtered} tasks={tasks} groups={groups} query={query} sort={sort} onSortCustom={() => setSort("custom")} minimal={minimal} />;
   } else if (view === "kanban") {
     body = (
       <div className="kanban">
@@ -193,17 +199,28 @@ export default function Projects() {
   return (
     <div className="page">
       <PageHead title="Projects" icon="FolderKanban"
-        sub={`${active.length} active · ${projects.filter((p) => p.shared).length} shared workspaces · ${projects.filter((p) => needsAttention(p, tasks).length).length} need attention`}
-        actions={<button className="btn btn-primary" onClick={create}><Icon name="Plus" size={14} />New project</button>} />
-      <div className="grid cols-4" style={{ marginBottom: 12 }}>
+        sub={minimal ? undefined : `${active.length} active · ${projects.filter((p) => p.shared).length} shared workspaces · ${projects.filter((p) => needsAttention(p, tasks).length).length} need attention`}
+        actions={<>
+          {minimal && (
+            <button className={`btn btn-ghost${controlsOpen ? " on" : ""}`} aria-expanded={controlsOpen} onClick={() => setControlsOpen((v) => !v)} title="Show or hide views, filters, order, import and export">
+              <Icon name={controlsOpen ? "ChevronDown" : "ChevronRight"} size={14} />Controls{!controlsOpen && filtersOn ? " · filtered" : ""}
+            </button>
+          )}
+          <button className={`btn btn-ghost${minimal ? " on" : ""}`} aria-pressed={minimal} onClick={() => { setSettings((s) => ({ ...s, projectsMinimal: !minimal })); setControlsOpen(false); }}
+            title={minimal ? "Show stats, toolbar and side panel again" : "Hide stats, toolbar and side panel"}>
+            <Icon name={minimal ? "LayoutDashboard" : "Minimize2"} size={14} />{minimal ? "Full view" : "Minimal"}
+          </button>
+          <button className="btn btn-primary" onClick={create}><Icon name="Plus" size={14} />New project</button>
+        </>} />
+      {!minimal && <div className="grid cols-4" style={{ marginBottom: 12 }}>
         {[
           { l: "Active projects", v: active.length, i: "FolderKanban" },
           { l: "Milestones next 30 days", v: projects.flatMap((p) => p.milestones).filter((m) => !m.done && daysUntil(m.date) >= 0 && daysUntil(m.date) <= 30).length, i: "Milestone" },
           { l: "Without next action", v: active.filter((p) => !tasks.some((t) => t.projectId === p.id && t.status === "next")).length, i: "Compass" },
           { l: "Collaborators", v: new Set(projects.flatMap((p) => p.collaborators)).size, i: "Users" },
         ].map((k) => <div key={k.l} className="panel" style={{ padding: 12 }}><div className="row"><Icon name={k.i} size={16} className="muted" /><div className="kpi"><b>{k.v}</b><span>{k.l}</span></div></div></div>)}
-      </div>
-      <div className="row wrap" style={{ marginBottom: 12 }}>
+      </div>}
+      {showControls && <div className="row wrap" style={{ marginBottom: 12 }}>
         <Seg label="Project view" value={view} onChange={setView} items={[
           { id: "cards", label: "Cards", icon: "LayoutDashboard" }, { id: "list", label: "List", icon: "List" }, { id: "kanban", label: "Kanban", icon: "LayoutGrid" }, { id: "timeline", label: "Timeline", icon: "Milestone" },
           { id: "calendar", label: "Calendar", icon: "CalendarDays" }, { id: "attention", label: "Needs attention", icon: "AlertTriangle" },
@@ -223,9 +240,9 @@ export default function Projects() {
         <span className="row" style={{ gap: 6 }}>
           <button className="btn" onClick={() => fileRef.current?.click()} title="Import a CQ OS or Project Manager JSON backup"><Icon name="Upload" size={14} />Import</button>
           <button className="btn" onClick={exportJson} title="Download the visible projects and their tasks as JSON"><Icon name="Download" size={14} />Export</button>
-          <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={(e) => pickFile(e.target.files?.[0])} aria-label="Import file" />
         </span>
-      </div>
+      </div>}
+      <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={(e) => pickFile(e.target.files?.[0])} aria-label="Import file" />
       {notice && (
         <div className={`confirm-strip import-panel${notice.ok ? " ok" : ""}`} role="status">
           <span className="grow">{notice.text}</span>

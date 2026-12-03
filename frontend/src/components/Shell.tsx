@@ -37,7 +37,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <Topbar onMenu={() => setMobileOpen((v) => !v)} />
         <div className="main-row">
           <main id="main" className="content" tabIndex={-1}>{children}</main>
-          {settings.contextPanel && <ContextPanel />}
+          {settings.contextPanel && !(settings.projectsMinimal && location.pathname.startsWith("/projects")) && <ContextPanel />}
         </div>
       </div>
       {mobileOpen && <div className="overlay" style={{ zIndex: 35, padding: 0 }} onClick={() => setMobileOpen(false)} />}

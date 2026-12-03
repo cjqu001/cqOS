@@ -41,6 +41,10 @@ describe("interpret — variations", () => {
     expect(s?.command.id).toBe("act:search");
     expect(s?.arg).toBe("the article about telehealth");
   });
+  it("toggles the minimal projects view", () => {
+    for (const t of ["minimal mode", "turn on minimal mode", "minimal view", "hide project controls"]) expect(id(t)).toBe("act:projects-minimal");
+    expect(id("projects")).toBe("nav:/projects");
+  });
   it("returns null for nonsense", () => {
     expect(interpret("purple elephant marmalade", commands)).toBeNull();
     expect(interpret("", commands)).toBeNull();

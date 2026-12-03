@@ -4,10 +4,10 @@ import { Icon } from "../../components/Icon";
 import { Bar, DueBadge, Empty } from "../../components/ui";
 import { uid } from "../../core/dates";
 import { store } from "../../core/store";
-import type { Project, ProjectSort, Task } from "../../core/types";
+import type { Project, ProjectGroup, ProjectSort, Task } from "../../core/types";
 import {
-  applyQuickEdit, archiveProject, deleteProject, moveProject, nudgeProject, projectTasks, taskCounts, unarchiveProject,
-  type ChecklistItem, type QuickEditDraft,
+  addGroup, applyQuickEdit, archiveProject, deleteGroup, deleteProject, groupSections, moveGroup, moveProjectToCard, nudgeProject,
+  projectTasks, renameGroup, setProjectGroup, sortedGroups, taskCounts, unarchiveProject, type ChecklistItem, type QuickEditDraft,
 } from "./util";
 
 /* Shared actions so the card menu and the editor behave the same. */
@@ -33,69 +33,150 @@ function DeleteConfirm({ project, tasks, onCancel, onDone }: { project: Project;
   );
 }
 
-/** Card grid: one card per project with notes, "X / Y tasks complete" and a quick editor. */
-export function ProjectCards({ projects, tasks, query, sort, onSortCustom }: {
-  projects: Project[]; tasks: Task[]; query: string; sort: ProjectSort; onSortCustom: () => void;
+/** Card board: projects in user-named groups (stacked in the user's order), each a card with a quick editor. */
+export function ProjectCards({ projects, tasks, groups, query, sort, onSortCustom, minimal }: {
+  projects: Project[]; tasks: Task[]; groups: ProjectGroup[]; query: string; sort: ProjectSort; onSortCustom: () => void; minimal?: boolean;
 }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [menuId, setMenuId] = useState<string | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [drag, setDrag] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [confirmGroup, setConfirmGroup] = useState<string | null>(null);
   const open = projects.find((p) => p.id === openId) ?? null;
   const custom = sort === "custom";
+  const searching = !!query.trim();
+  const ordered = sortedGroups(groups);
 
-  if (!projects.length) return <Empty>{query ? "No matching projects." : "No projects yet. Create your first project."}</Empty>;
-  const nudge = (id: string, dir: -1 | 1) => store.set("projects", (ps) => nudgeProject(ps, projects, id, dir));
+  const sections = groupSections(projects, groups).filter((s) => !searching || s.projects.length);
+  if (!projects.length && !groups.length) return <Empty>{searching ? "No matching projects." : "No projects yet. Create your first project."}</Empty>;
+
+  const setGroups = (fn: (g: ProjectGroup[]) => ProjectGroup[]) => store.set("projectGroups", fn);
+  const newGroup = () => { const id = uid("g"); setGroups((g) => addGroup(g, "New group", id)); setRenaming(id); };
+  const endDrag = () => { setDrag(null); setOver(null); };
+
   return (
     <>
-      {custom && <p className="tiny muted" style={{ margin: "0 0 8px" }}>Drag cards to arrange them, or use ⋯ → Move earlier / later.</p>}
-      <div className="project-cards">
-        {projects.map((p, i) => {
-          const { done, total } = taskCounts(p.id, tasks);
-          const archived = p.status === "archived";
+      {custom && !minimal && <p className="tiny muted" style={{ margin: "0 0 8px" }}>Drag cards to arrange them or into another group, or use ⋯.</p>}
+      {searching && !sections.length && <Empty>No matching projects.</Empty>}
+      <div className="project-groups">
+        {sections.map(({ group, projects: list }) => {
+          const key = group?.id ?? "ungrouped";
+          const gi = group ? ordered.findIndex((g) => g.id === group.id) : -1;
+          const collapsed = !!group?.collapsed && !searching;
+          const showHead = groups.length > 0;
           return (
-            <article key={p.id} className={`project-card${archived ? " archived" : ""}${over === p.id && drag !== p.id ? " over" : ""}${drag === p.id ? " dragging" : ""}`}
-              style={{ borderTopColor: p.color }} draggable={custom}
-              onDragStart={(e) => { setDrag(p.id); e.dataTransfer.effectAllowed = "move"; }}
-              onDragEnd={() => { setDrag(null); setOver(null); }}
-              onDragOver={(e) => { if (drag) { e.preventDefault(); setOver(p.id); } }}
-              onDrop={(e) => { e.preventDefault(); if (drag && drag !== p.id) store.set("projects", (ps) => moveProject(ps, drag, p.id)); setDrag(null); setOver(null); }}>
-              <div className="row">
-                {custom && <Icon name="GripVertical" size={14} className="muted" aria-hidden />}
-                <h2 className="grow" style={{ fontSize: 15, margin: 0, overflowWrap: "anywhere" }}>{p.name}</h2>
-                {p.status !== "active" && <span className={`badge ${p.status === "completed" || archived ? "" : "amber"}`}>{p.status}</span>}
-              </div>
-              <p className="project-card-notes">{p.description || p.outcome}</p>
-              <div className="tiny muted row">
-                <span className="grow">{done} / {total} tasks complete</span>
-                {p.deadline && p.status === "active" && <DueBadge due={p.deadline} />}
-              </div>
-              <Bar value={total ? done / total : 0} color={p.color} />
-              {confirmId === p.id
-                ? <DeleteConfirm project={p} tasks={tasks} onCancel={() => setConfirmId(null)} onDone={() => setConfirmId(null)} />
-                : (
-                  <div className="row" style={{ marginTop: "auto" }}>
-                    <button className="btn grow" style={{ justifyContent: "flex-start" }} onClick={() => setOpenId(p.id)}>Open project</button>
-                    <Link to={`/projects/${p.id}`} className="icon-btn" aria-label={`Full page for ${p.name}`} title="Full project page"><Icon name="ExternalLink" size={15} /></Link>
-                    <CardMenu open={menuId === p.id} onToggle={(v) => setMenuId(v ? p.id : null)} label={`More actions for ${p.name}`}>
-                      {custom
-                        ? <>
-                            <button role="menuitem" disabled={i === 0} onClick={() => { nudge(p.id, -1); setMenuId(null); }}><Icon name="ArrowLeft" size={14} />Move earlier</button>
-                            <button role="menuitem" disabled={i === projects.length - 1} onClick={() => { nudge(p.id, 1); setMenuId(null); }}><Icon name="ArrowRight" size={14} />Move later</button>
-                          </>
-                        : <button role="menuitem" onClick={() => { onSortCustom(); setMenuId(null); }}><Icon name="GripVertical" size={14} />Arrange by hand…</button>}
-                      {archived
-                        ? <button role="menuitem" onClick={() => { projectActions.unarchive(p.id); setMenuId(null); }}><Icon name="Archive" size={14} />Unarchive</button>
-                        : <button role="menuitem" onClick={() => { projectActions.archive(p.id); setMenuId(null); }}><Icon name="Archive" size={14} />Archive</button>}
-                      <button role="menuitem" className="danger" onClick={() => { setConfirmId(p.id); setMenuId(null); }}><Icon name="Trash2" size={14} />Delete…</button>
-                    </CardMenu>
+            <section key={key} className={`project-group${over === `group:${key}` ? " over" : ""}`} aria-label={group?.name ?? "Ungrouped"}
+              onDragOver={(e) => { if (drag) { e.preventDefault(); setOver(`group:${key}`); } }}
+              onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(null); }}
+              onDrop={(e) => { e.preventDefault(); if (drag) store.set("projects", (ps) => setProjectGroup(ps, drag, group?.id)); endDrag(); }}>
+              {showHead && (
+                <div className="group-head">
+                  {group
+                    ? <button className="icon-btn sm" aria-label={collapsed ? `Expand ${group.name}` : `Collapse ${group.name}`} aria-expanded={!collapsed}
+                        onClick={() => setGroups((g) => g.map((x) => (x.id === group.id ? { ...x, collapsed: !x.collapsed } : x)))}>
+                        <Icon name={collapsed ? "ChevronRight" : "ChevronDown"} size={14} />
+                      </button>
+                    : <span style={{ width: 24 }} />}
+                  {group && renaming === group.id
+                    ? <input className="input group-name-input" autoFocus defaultValue={group.name} aria-label="Group name" maxLength={80}
+                        onFocus={(e) => e.currentTarget.select()}
+                        onBlur={(e) => { setGroups((g) => renameGroup(g, group.id, e.currentTarget.value)); setRenaming(null); }}
+                        onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") { e.currentTarget.value = group.name; e.currentTarget.blur(); } }} />
+                    : <h3 className="group-name" onDoubleClick={() => group && setRenaming(group.id)} title={group ? "Double-click to rename" : undefined}>{group?.name ?? "Ungrouped"}</h3>}
+                  <span className="tiny muted">{list.length}</span>
+                  <span className="spacer" />
+                  {group && (
+                    <span className="group-actions">
+                      <button className="icon-btn sm" aria-label={`Move ${group.name} up`} title="Move group up" disabled={gi <= 0} onClick={() => setGroups((g) => moveGroup(g, group.id, -1))}><Icon name="ArrowUp" size={14} /></button>
+                      <button className="icon-btn sm" aria-label={`Move ${group.name} down`} title="Move group down" disabled={gi >= ordered.length - 1} onClick={() => setGroups((g) => moveGroup(g, group.id, 1))}><Icon name="ArrowDown" size={14} /></button>
+                      <button className="icon-btn sm" aria-label={`Rename ${group.name}`} title="Rename group" onClick={() => setRenaming(group.id)}><Icon name="Pencil" size={13} /></button>
+                      <button className="icon-btn sm" aria-label={`Delete group ${group.name}`} title="Delete group (keeps its projects)" onClick={() => setConfirmGroup(group.id)}><Icon name="Trash2" size={13} /></button>
+                    </span>
+                  )}
+                </div>
+              )}
+              {group && confirmGroup === group.id && (
+                <div className="confirm-strip" role="alert" style={{ marginBottom: 8 }}>
+                  <span className="grow">Delete the group “{group.name}”? Its {list.length} project{list.length === 1 ? "" : "s"} will move to Ungrouped; nothing else is deleted.</span>
+                  <button className="btn" onClick={() => setConfirmGroup(null)} autoFocus>Cancel</button>
+                  <button className="btn btn-danger" onClick={() => {
+                    const r = deleteGroup(store.get("projectGroups"), store.get("projects"), group.id);
+                    store.set("projects", () => r.projects);
+                    setGroups(() => r.groups);
+                    setConfirmGroup(null);
+                  }}>Delete group</button>
+                </div>
+              )}
+              {!collapsed && (list.length
+                ? (
+                  <div className="project-cards">
+                    {list.map((p, i) => {
+                      const { done, total } = taskCounts(p.id, tasks);
+                      const archived = p.status === "archived";
+                      const otherGroups = ordered.filter((g) => g.id !== p.groupId);
+                      return (
+                        <article key={p.id} className={`project-card${archived ? " archived" : ""}${over === p.id && drag !== p.id ? " over" : ""}${drag === p.id ? " dragging" : ""}`}
+                          style={{ borderTopColor: p.color }} draggable={custom}
+                          onDragStart={(e) => { setDrag(p.id); e.dataTransfer.effectAllowed = "move"; }}
+                          onDragEnd={endDrag}
+                          onDragOver={(e) => { if (drag) { e.preventDefault(); e.stopPropagation(); setOver(p.id); } }}
+                          onDrop={(e) => { e.preventDefault(); e.stopPropagation(); if (drag && drag !== p.id) store.set("projects", (ps) => moveProjectToCard(ps, drag, p.id)); endDrag(); }}>
+                          <div className="row">
+                            {custom && <Icon name="GripVertical" size={14} className="muted" aria-hidden />}
+                            <h2 className="grow" style={{ fontSize: 15, margin: 0, overflowWrap: "anywhere" }}>{p.name}</h2>
+                            {p.status !== "active" && <span className={`badge ${p.status === "completed" || archived ? "" : "amber"}`}>{p.status}</span>}
+                          </div>
+                          <p className="project-card-notes">{p.description || p.outcome}</p>
+                          <div className="tiny muted row">
+                            <span className="grow">{done} / {total} tasks complete</span>
+                            {p.deadline && p.status === "active" && <DueBadge due={p.deadline} />}
+                          </div>
+                          <Bar value={total ? done / total : 0} color={p.color} />
+                          {confirmId === p.id
+                            ? <DeleteConfirm project={p} tasks={tasks} onCancel={() => setConfirmId(null)} onDone={() => setConfirmId(null)} />
+                            : (
+                              <div className="row" style={{ marginTop: "auto" }}>
+                                <button className="btn grow" style={{ justifyContent: "flex-start" }} onClick={() => setOpenId(p.id)}>Open project</button>
+                                <Link to={`/projects/${p.id}`} className="icon-btn" aria-label={`Full page for ${p.name}`} title="Full project page"><Icon name="ExternalLink" size={15} /></Link>
+                                <CardMenu open={menuId === p.id} onToggle={(v) => setMenuId(v ? p.id : null)} label={`More actions for ${p.name}`}>
+                                  {custom
+                                    ? <>
+                                        <button role="menuitem" disabled={i === 0} onClick={() => { store.set("projects", (ps) => nudgeProject(ps, list, p.id, -1)); setMenuId(null); }}><Icon name="ArrowLeft" size={14} />Move earlier</button>
+                                        <button role="menuitem" disabled={i === list.length - 1} onClick={() => { store.set("projects", (ps) => nudgeProject(ps, list, p.id, 1)); setMenuId(null); }}><Icon name="ArrowRight" size={14} />Move later</button>
+                                      </>
+                                    : <button role="menuitem" onClick={() => { onSortCustom(); setMenuId(null); }}><Icon name="GripVertical" size={14} />Arrange by hand…</button>}
+                                  {(otherGroups.length > 0 || p.groupId) && <div className="card-menu-label">Move to group</div>}
+                                  {otherGroups.map((g) => (
+                                    <button key={g.id} role="menuitem" onClick={() => { store.set("projects", (ps) => setProjectGroup(ps, p.id, g.id)); setMenuId(null); }}><Icon name="FolderOpen" size={14} />{g.name}</button>
+                                  ))}
+                                  {p.groupId && <button role="menuitem" onClick={() => { store.set("projects", (ps) => setProjectGroup(ps, p.id, undefined)); setMenuId(null); }}><Icon name="FolderOpen" size={14} />Ungrouped</button>}
+                                  <button role="menuitem" onClick={() => {
+                                    const id = uid("g");
+                                    setGroups((g) => addGroup(g, "New group", id));
+                                    store.set("projects", (ps) => setProjectGroup(ps, p.id, id));
+                                    setRenaming(id); setMenuId(null);
+                                  }}><Icon name="FolderPlus" size={14} />New group with this…</button>
+                                  <div className="card-menu-sep" />
+                                  {archived
+                                    ? <button role="menuitem" onClick={() => { projectActions.unarchive(p.id); setMenuId(null); }}><Icon name="Archive" size={14} />Unarchive</button>
+                                    : <button role="menuitem" onClick={() => { projectActions.archive(p.id); setMenuId(null); }}><Icon name="Archive" size={14} />Archive</button>}
+                                  <button role="menuitem" className="danger" onClick={() => { setConfirmId(p.id); setMenuId(null); }}><Icon name="Trash2" size={14} />Delete…</button>
+                                </CardMenu>
+                              </div>
+                            )}
+                        </article>
+                      );
+                    })}
                   </div>
-                )}
-            </article>
+                )
+                : <div className="group-empty tiny muted">{custom ? "Drag projects here, or use ⋯ → Move to group." : "No projects in this group. Use ⋯ → Move to group."}</div>)}
+            </section>
           );
         })}
       </div>
+      {!searching && <button className="btn btn-ghost add-group" onClick={newGroup}><Icon name="FolderPlus" size={14} />New group</button>}
       {open && <QuickEdit key={open.id} project={open} tasks={tasks} onClose={() => setOpenId(null)} />}
     </>
   );

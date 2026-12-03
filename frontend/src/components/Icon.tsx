@@ -1,11 +1,11 @@
 import {
-  Activity, AlarmClock, AlertTriangle, Archive, ArrowLeft, ArrowRight, AudioLines, BarChart3, Bell, BookImage, BookOpen,
+  Activity, AlarmClock, AlertTriangle, Archive, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, AudioLines, BarChart3, Bell, BookImage, BookOpen,
   Boxes, Brain, Briefcase, Calendar, CalendarDays, Camera, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight,
   Circle, Clapperboard, Clock, Cloud, Code2, Compass, Copy, Cpu, Database, Download, Dumbbell, ExternalLink, Eye,
-  File, FileImage, FileSpreadsheet, FileText, Film, Filter, Flag, FolderKanban, FolderOpen, Footprints, Gamepad2, Gem,
+  File, FileImage, FileSpreadsheet, FileText, Film, Filter, Flag, FolderKanban, FolderOpen, FolderPlus, Footprints, Gamepad2, Gem,
   Github, Globe, GraduationCap, GripVertical, HardDrive, Headphones, Heart, Home, Hourglass, Image, Inbox, Info,
   Keyboard, Layers, LayoutDashboard, LayoutGrid, Library, Lightbulb, Link2, List, ListChecks, Lock, Mail, Map,
-  MessageCircle, MessageSquare, Mic, MicOff, Microscope, Milestone, Monitor, Moon, MoreHorizontal, Music, Network,
+  MessageCircle, MessageSquare, Mic, MicOff, Microscope, Milestone, Minimize2, Monitor, Moon, MoreHorizontal, Music, Network,
   Newspaper, NotebookPen, Package, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Pencil, PenLine,
   PiggyBank, Pin, PinOff, Play, Plus, Podcast, Radio, RefreshCw, RotateCcw, Search, Send, Server, Settings, Share2,
   Shield, Smartphone, Sparkles, Star, StarOff, Sun, Sunrise, Tablet, Tag, Target, Terminal, Trash2, TrendingUp, Tv,
@@ -14,13 +14,13 @@ import {
 } from "lucide-react";
 
 export const ICONS: Record<string, LucideIcon> = {
-  Activity, AlarmClock, AlertTriangle, Archive, ArrowLeft, ArrowRight, AudioLines, BarChart3, Bell, BookImage, BookOpen,
+  Activity, AlarmClock, AlertTriangle, Archive, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, AudioLines, BarChart3, Bell, BookImage, BookOpen,
   Boxes, Brain, Briefcase, Calendar, CalendarDays, Camera, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight,
   Circle, Clapperboard, Clock, Cloud, Code2, Compass, Copy, Cpu, Database, Download, Dumbbell, ExternalLink, Eye,
-  File, FileImage, FileSpreadsheet, FileText, Film, Filter, Flag, FolderKanban, FolderOpen, Footprints, Gamepad2, Gem,
+  File, FileImage, FileSpreadsheet, FileText, Film, Filter, Flag, FolderKanban, FolderOpen, FolderPlus, Footprints, Gamepad2, Gem,
   Github, Globe, GraduationCap, GripVertical, HardDrive, Headphones, Heart, Home, Hourglass, Image, Inbox, Info,
   Keyboard, Layers, LayoutDashboard, LayoutGrid, Library, Lightbulb, Link2, List, ListChecks, Lock, Mail, Map,
-  MessageCircle, MessageSquare, Mic, MicOff, Microscope, Milestone, Monitor, Moon, MoreHorizontal, Music, Network,
+  MessageCircle, MessageSquare, Mic, MicOff, Microscope, Milestone, Minimize2, Monitor, Moon, MoreHorizontal, Music, Network,
   Newspaper, NotebookPen, Package, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Pencil, PenLine,
   PiggyBank, Pin, PinOff, Play, Plus, Podcast, Radio, RefreshCw, RotateCcw, Search, Send, Server, Settings, Share2,
   Shield, Smartphone, Sparkles, Star, StarOff, Sun, Sunrise, Tablet, Tag, Target, Terminal, Trash2, TrendingUp, Tv,

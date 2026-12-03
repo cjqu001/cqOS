@@ -1,4 +1,4 @@
-import type { Project, ProjectSort, Task } from "../../core/types";
+import type { Project, ProjectGroup, ProjectSort, Task } from "../../core/types";
 
 /** Progress = share of completed milestones and project tasks (equal weight). */
 export function projectProgress(p: Project, tasks: Task[]): number {
@@ -152,13 +152,24 @@ export function nudgeProject(projects: Project[], visible: Project[], id: string
 
 /* ---------- import / export ---------- */
 
-export type ExportedProject = Project & { tasks: Task[] };
+/** Exported projects carry their group by name (ids are local), so groups survive a round trip. */
+export type ExportedProject = Project & { tasks: Task[]; group?: string };
 
-export function exportProjects(projects: Project[], tasks: Task[]): ExportedProject[] {
-  return projects.map((p) => ({ ...p, tasks: tasks.filter((t) => t.projectId === p.id && t.status !== "trash") }));
+export function exportProjects(projects: Project[], tasks: Task[], groups: ProjectGroup[] = []): ExportedProject[] {
+  return projects.map((p) => {
+    const { groupId, ...rest } = p;
+    const group = groups.find((g) => g.id === groupId)?.name;
+    return { ...rest, ...(group ? { group } : {}), tasks: tasks.filter((t) => t.projectId === p.id && t.status !== "trash") };
+  });
 }
 
-export interface ImportResult { format: "CQ OS" | "Project Manager"; projects: Project[]; tasks: Task[] }
+export interface ImportResult {
+  format: "CQ OS" | "Project Manager";
+  projects: Project[];
+  tasks: Task[];
+  /** Group name per imported project id (from the export's `group` field). */
+  groupNames?: Record<string, string>;
+}
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const isStr = (v: unknown): v is string => typeof v === "string";
@@ -173,8 +184,12 @@ export function parseProjectImport(json: unknown, now = new Date().toISOString()
   if (json.every((p) => isObj(p) && isStr(p.id) && isStr(p.name) && Array.isArray(p.tasks) && Array.isArray(p.milestones) && isStr(p.status))) {
     const projects: Project[] = [];
     const tasks: Task[] = [];
+    const groupNames: Record<string, string> = {};
     for (const raw of json as ExportedProject[]) {
-      const { tasks: ts, ...p } = raw;
+      // Group ids are local to the exporting install; the group name is what travels.
+      const { tasks: ts, group, groupId: _localGroupId, ...p } = raw;
+      void _localGroupId;
+      if (isStr(group) && group.trim()) groupNames[p.id] = group.trim();
       projects.push(newProject(p, now));
       for (const t of ts as unknown[]) {
         if (!isObj(t) || !isStr(t.id) || !isStr(t.title) || !isStr(t.status)) throw new Error(`A task in "${p.name}" is missing its id, title or status.`);
@@ -182,7 +197,7 @@ export function parseProjectImport(json: unknown, now = new Date().toISOString()
         tasks.push({ ...task, projectId: p.id, source: task.source ?? "user", createdAt: task.createdAt ?? now });
       }
     }
-    return { format: "CQ OS", projects, tasks };
+    return { format: "CQ OS", projects, tasks, groupNames };
   }
   if (json.every((p) => isObj(p) && isStr(p.id) && isStr(p.name) && Array.isArray(p.tasks)
       && (p.tasks as unknown[]).every((t) => isObj(t) && isStr(t.text) && typeof t.done === "boolean"))) {
@@ -206,12 +221,33 @@ export function parseProjectImport(json: unknown, now = new Date().toISOString()
  * Replace: imported projects become the whole list; tasks of projects no longer present go to Trash.
  * Tasks are matched by id either way, so re-importing a backup does not duplicate them.
  */
-export function applyImport(projects: Project[], tasks: Task[], imp: ImportResult, mode: "merge" | "replace"): { projects: Project[]; tasks: Task[] } {
+export function applyImport(
+  projects: Project[], tasks: Task[], imp: ImportResult, mode: "merge" | "replace",
+  groups: ProjectGroup[] = [], makeGroupId: () => string = () => "g_" + Math.random().toString(36).slice(2, 10),
+): { projects: Project[]; tasks: Task[]; groups: ProjectGroup[] } {
+  // Resolve group names to local groups (case-insensitive), creating missing ones at the bottom.
+  let nextGroups = [...groups];
+  const groupIdFor = (name: string) => {
+    const found = nextGroups.find((g) => g.name.toLowerCase() === name.toLowerCase());
+    if (found) return found.id;
+    const g = { id: makeGroupId(), name, order: Math.max(-1, ...nextGroups.map((x) => x.order)) + 1 };
+    nextGroups = [...nextGroups, g];
+    return g.id;
+  };
+  const named = imp.projects.map((p) => {
+    const name = imp.groupNames?.[p.id];
+    return name ? { ...p, groupId: groupIdFor(name) } : p;
+  });
+  imp = { ...imp, projects: named };
   const incoming = new Map(imp.projects.map((p) => [p.id, p]));
   let nextProjects: Project[];
   if (mode === "merge") {
     const maxOrder = Math.max(-1, ...projects.map((p, i) => p.order ?? i));
-    const updated = projects.map((p) => (incoming.has(p.id) ? { ...incoming.get(p.id)!, order: p.order } : p));
+    // Keep the local place (order and group) unless the file names a group.
+    const updated = projects.map((p) => {
+      const inc = incoming.get(p.id);
+      return inc ? { ...inc, order: p.order, groupId: inc.groupId ?? p.groupId } : p;
+    });
     const added = imp.projects.filter((p) => !projects.some((x) => x.id === p.id)).map((p, i) => ({ ...p, order: maxOrder + 1 + i }));
     nextProjects = [...updated, ...added];
   } else {
@@ -222,5 +258,83 @@ export function applyImport(projects: Project[], tasks: Task[], imp: ImportResul
   const nextTasks = tasks
     .filter((t) => !importedIds.has(t.id))
     .map((t): Task => (t.projectId && !keep.has(t.projectId) && t.status !== "trash" ? { ...t, status: "trash" } : t));
-  return { projects: nextProjects, tasks: [...imp.tasks, ...nextTasks] };
+  return { projects: nextProjects, tasks: [...imp.tasks, ...nextTasks], groups: nextGroups };
+}
+
+/* ---------- groups ---------- */
+
+export interface GroupSection { group: ProjectGroup | null; projects: Project[] }
+
+export const sortedGroups = (groups: ProjectGroup[]) => [...groups].sort((a, b) => a.order - b.order);
+
+/** Copy of a project without its group (i.e. Ungrouped). */
+function ungroup(p: Project): Project {
+  const copy = { ...p };
+  delete copy.groupId;
+  return copy;
+}
+
+/**
+ * Split already-sorted projects into sections: each group in its order, then Ungrouped
+ * (no group, or a group that no longer exists). Ungrouped is omitted when it is empty and
+ * groups exist, so a fully grouped board has no stray header.
+ */
+export function groupSections(projects: Project[], groups: ProjectGroup[]): GroupSection[] {
+  const known = new Set(groups.map((g) => g.id));
+  const sections: GroupSection[] = sortedGroups(groups).map((g) => ({ group: g, projects: projects.filter((p) => p.groupId === g.id) }));
+  const rest = projects.filter((p) => !p.groupId || !known.has(p.groupId));
+  if (rest.length || !groups.length) sections.push({ group: null, projects: rest });
+  return sections;
+}
+
+export function addGroup(groups: ProjectGroup[], name: string, id: string): ProjectGroup[] {
+  return [...groups, { id, name: name.trim() || "New group", order: Math.max(-1, ...groups.map((g) => g.order)) + 1 }];
+}
+
+export function renameGroup(groups: ProjectGroup[], id: string, name: string): ProjectGroup[] {
+  return name.trim() ? groups.map((g) => (g.id === id ? { ...g, name: name.trim() } : g)) : groups;
+}
+
+/** Swap a group with its neighbour above (-1) or below (+1) and renumber. */
+export function moveGroup(groups: ProjectGroup[], id: string, dir: -1 | 1): ProjectGroup[] {
+  const list = sortedGroups(groups);
+  const i = list.findIndex((g) => g.id === id);
+  const j = i + dir;
+  if (i < 0 || j < 0 || j >= list.length) return groups;
+  [list[i], list[j]] = [list[j], list[i]];
+  return list.map((g, k) => ({ ...g, order: k }));
+}
+
+/** Delete a group; its projects stay and become Ungrouped. */
+export function deleteGroup(groups: ProjectGroup[], projects: Project[], id: string): { groups: ProjectGroup[]; projects: Project[] } {
+  return { groups: groups.filter((g) => g.id !== id), projects: projects.map((p) => (p.groupId === id ? ungroup(p) : p)) };
+}
+
+/** Put a project in a group (undefined = Ungrouped), after that group's last project in My order. */
+export function setProjectGroup(projects: Project[], id: string, groupId: string | undefined): Project[] {
+  const ordered = customOrder(projects).filter((p) => p.id !== id);
+  const moving = projects.find((p) => p.id === id);
+  if (!moving) return projects;
+  let at = ordered.length;
+  for (let i = ordered.length - 1; i >= 0; i--) if (ordered[i].groupId === groupId) { at = i + 1; break; }
+  const placed = groupId ? { ...moving, groupId } : ungroup(moving);
+  ordered.splice(at, 0, placed);
+  const pos = new Map(ordered.map((p, i) => [p.id, i]));
+  return projects.map((p) => ({ ...(p.id === id ? placed : p), order: pos.get(p.id)! }));
+}
+
+/**
+ * Drag-and-drop onto another card. Within a group this behaves like moveProject (take the
+ * target's place); into another group the card lands just before the target and joins its group.
+ */
+export function moveProjectToCard(projects: Project[], id: string, targetId: string): Project[] {
+  const target = projects.find((p) => p.id === targetId);
+  const moving = projects.find((p) => p.id === id);
+  if (!target || !moving || id === targetId) return projects;
+  if ((moving.groupId ?? undefined) === (target.groupId ?? undefined)) return moveProject(projects, id, targetId);
+  const placed = target.groupId ? { ...moving, groupId: target.groupId } : ungroup(moving);
+  const ordered = customOrder(projects).filter((p) => p.id !== id);
+  ordered.splice(ordered.findIndex((p) => p.id === targetId), 0, placed);
+  const pos = new Map(ordered.map((p, i) => [p.id, i]));
+  return projects.map((p) => ({ ...(p.id === id ? placed : p), order: pos.get(p.id)! }));
 }

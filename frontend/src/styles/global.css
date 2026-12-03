@@ -404,6 +404,21 @@ kbd {
 .card-menu button.danger { color: var(--red); }
 .confirm-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; padding: 8px 10px; border-radius: 7px; background: color-mix(in srgb, var(--red) 9%, var(--surface)); border: 1px solid color-mix(in srgb, var(--red) 30%, var(--border)); font-size: 12.5px; }
 .import-panel { margin-bottom: 12px; }
+.project-groups { display: flex; flex-direction: column; gap: 18px; }
+.project-group { border-radius: var(--radius); }
+.project-group.over { outline: 2px dashed var(--accent); outline-offset: 4px; }
+.group-head { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; min-height: 28px; }
+.group-name { margin: 0; font-size: 13.5px; font-weight: 650; cursor: default; }
+.group-name-input { width: min(320px, 60vw); height: 28px; font-weight: 600; }
+.group-actions { display: inline-flex; gap: 2px; opacity: 0.55; transition: opacity 0.12s; }
+.group-head:hover .group-actions, .group-actions:focus-within { opacity: 1; }
+.group-actions .icon-btn:disabled { opacity: 0.35; cursor: default; }
+.group-empty { border: 1px dashed var(--border-strong); border-radius: var(--radius); padding: 18px; text-align: center; }
+.add-group { margin-top: 12px; }
+.card-menu-label { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-3); padding: 6px 8px 2px; font-weight: 600; }
+.card-menu-sep { height: 1px; background: var(--border); margin: 4px 0; }
+.card-menu { max-height: 60vh; overflow-y: auto; }
+.btn.on { background: var(--accent-soft); color: var(--accent-text); border-color: transparent; }
 .confirm-strip.ok { background: color-mix(in srgb, var(--green) 9%, var(--surface)); border-color: color-mix(in srgb, var(--green) 30%, var(--border)); }
 .project-card-notes { margin: 0; color: var(--text-2); white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 .kcard {background: var(--surface); border: 1px solid var(--border); border-radius: 7px; padding: 9px 10px; cursor: grab; display: flex; flex-direction: column; gap: 6px; }
