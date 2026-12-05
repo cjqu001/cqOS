@@ -135,8 +135,10 @@ Requirements: **Node.js 20+**, **Python 3.11+**. Optional: an NVIDIA GPU for fas
 git clone https://github.com/cjqu001/cqOS.git
 cd cqOS
 .\scripts\setup.ps1        # installs frontend + backend dependencies (add -Voice for local Whisper)
-.\scripts\start.ps1        # backend on :8000 + app on http://localhost:5173
+.\scripts\start.ps1        # backend on :8000 + app on http://localhost:5173 (also on your LAN; -LocalOnly to keep it to this PC)
 ```
+
+`start.ps1` is safe to run twice (it skips servers that are already up and just opens the browser). For a one-click **desktop shortcut**, point it at `powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Minimized -File <repo>\scripts\start.ps1` with icon `scripts\cqos.ico`. The app has no login, so only allow LAN access on networks you trust and never port-forward it.
 
 macOS/Linux: `./scripts/setup.sh` then `./scripts/start.sh`.
 
