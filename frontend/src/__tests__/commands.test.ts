@@ -41,6 +41,9 @@ describe("interpret — variations", () => {
     expect(s?.command.id).toBe("act:search");
     expect(s?.arg).toBe("the article about telehealth");
   });
+  it("opens sidebar editing", () => {
+    for (const t of ["edit sidebar", "customize the sidebar", "edit menu"]) expect(id(t)).toBe("act:edit-sidebar");
+  });
   it("toggles the minimal projects view", () => {
     for (const t of ["minimal mode", "turn on minimal mode", "minimal view", "hide project controls"]) expect(id(t)).toBe("act:projects-minimal");
     expect(id("projects")).toBe("nav:/projects");

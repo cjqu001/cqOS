@@ -1,7 +1,7 @@
 import {
   Activity, AlarmClock, AlertTriangle, Archive, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, AudioLines, BarChart3, Bell, BookImage, BookOpen,
   Boxes, Brain, Briefcase, Calendar, CalendarDays, Camera, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight,
-  Circle, Clapperboard, Clock, Cloud, Code2, Compass, Copy, Cpu, Database, Download, Dumbbell, ExternalLink, Eye,
+  Circle, Clapperboard, Clock, Cloud, Code2, Compass, Copy, Cpu, Database, Download, Dumbbell, ExternalLink, Eye, EyeOff,
   File, FileImage, FileSpreadsheet, FileText, Film, Filter, Flag, FolderKanban, FolderOpen, FolderPlus, Footprints, Gamepad2, Gem,
   Github, Globe, GraduationCap, GripVertical, HardDrive, Headphones, Heart, Home, Hourglass, Image, Inbox, Info,
   Keyboard, Layers, LayoutDashboard, LayoutGrid, Library, Lightbulb, Link2, List, ListChecks, Lock, Mail, Map,
@@ -16,7 +16,7 @@ import {
 export const ICONS: Record<string, LucideIcon> = {
   Activity, AlarmClock, AlertTriangle, Archive, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, AudioLines, BarChart3, Bell, BookImage, BookOpen,
   Boxes, Brain, Briefcase, Calendar, CalendarDays, Camera, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight,
-  Circle, Clapperboard, Clock, Cloud, Code2, Compass, Copy, Cpu, Database, Download, Dumbbell, ExternalLink, Eye,
+  Circle, Clapperboard, Clock, Cloud, Code2, Compass, Copy, Cpu, Database, Download, Dumbbell, ExternalLink, Eye, EyeOff,
   File, FileImage, FileSpreadsheet, FileText, Film, Filter, Flag, FolderKanban, FolderOpen, FolderPlus, Footprints, Gamepad2, Gem,
   Github, Globe, GraduationCap, GripVertical, HardDrive, Headphones, Heart, Home, Hourglass, Image, Inbox, Info,
   Keyboard, Layers, LayoutDashboard, LayoutGrid, Library, Lightbulb, Link2, List, ListChecks, Lock, Mail, Map,

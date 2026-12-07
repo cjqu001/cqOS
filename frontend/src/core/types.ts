@@ -294,6 +294,12 @@ export interface Settings {
   theme: "system" | "light" | "dark";
   density: "compact" | "comfortable";
   sidebarCollapsed: boolean;
+  /** Sidebar pages shown on top, in order (unset = Today, Projects, Inbox, Knowledge, Apps). */
+  sidebarPinned?: string[];
+  /** Sidebar pages hidden entirely (still reachable from search and voice). */
+  sidebarHidden?: string[];
+  /** Sidebar "More" section unfolded. */
+  sidebarMoreOpen?: boolean;
   contextPanel: boolean;
   voiceEngine: "auto" | "local-whisper" | "browser" | "text";
   voiceFeedback: boolean;

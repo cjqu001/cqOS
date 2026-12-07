@@ -22,6 +22,8 @@ import { DEFAULT_APPS } from "../data/apps";
 import * as seed from "../data/seed";
 import { rel } from "../core/dates";
 import type { Project, Task } from "../core/types";
+import { ROUTES } from "../core/commands";
+import { DEFAULT_PINNED, RESET_NAV, movePinned, navLayout, pinnedPaths, placePinned, toggleHidden, togglePin } from "../core/navLayout";
 
 describe("launcher", () => {
   it("reorders apps and renumbers order", () => {
@@ -435,5 +437,33 @@ describe("project board layout", () => {
     expect(splitPinned(ps).pinned.map((p) => p.id)).toEqual(["p"]);
     expect(splitPinned(ps).rest.map((p) => p.id)).toEqual(["q", "r"]);
     expect(resetBoardLayout(ps).every((p) => !p.card)).toBe(true);
+  });
+});
+
+describe("sidebar layout", () => {
+  const paths = (rs: { path: string }[]) => rs.map((r) => r.path);
+  it("defaults to Today, Projects, Inbox, Knowledge, Apps with the rest under More", () => {
+    const l = navLayout(ROUTES, {});
+    expect(paths(l.pinned)).toEqual(DEFAULT_PINNED);
+    expect(l.more.length).toBe(ROUTES.length - DEFAULT_PINNED.length);
+    expect(l.hidden).toEqual([]);
+  });
+  it("pins, reorders, hides and restores", () => {
+    let p = togglePin({}, "/tasks");
+    expect(pinnedPaths(p).at(-1)).toBe("/tasks");
+    p = movePinned(p, "/tasks", -1);
+    expect(pinnedPaths(p).slice(-2)).toEqual(["/tasks", "/launcher"]);
+    p = placePinned(p, "/tasks", "/");
+    expect(pinnedPaths(p)[0]).toBe("/tasks");
+    p = toggleHidden(p, "/tasks");
+    expect(pinnedPaths(p)).not.toContain("/tasks");
+    expect(paths(navLayout(ROUTES, p).hidden)).toEqual(["/tasks"]);
+    p = togglePin(p, "/tasks");
+    expect(p.sidebarHidden).toEqual([]);
+    expect(navLayout(ROUTES, { ...p, ...RESET_NAV }).pinned.map((r) => r.path)).toEqual(DEFAULT_PINNED);
+  });
+  it("never hides Today or Settings", () => {
+    expect(toggleHidden({}, "/settings")).toEqual({});
+    expect(navLayout(ROUTES, { sidebarHidden: ["/settings"] }).more.some((r) => r.path === "/settings")).toBe(true);
   });
 });

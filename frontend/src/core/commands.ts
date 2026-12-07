@@ -157,6 +157,9 @@ export interface RouteDef {
   section: "Command center" | "Organize" | "Knowledge & research" | "Apps & media" | "System";
 }
 
+/** Window event the sidebar listens for to enter its edit mode. */
+export const EDIT_SIDEBAR_EVENT = "cq:edit-sidebar";
+
 export const ROUTES: RouteDef[] = [
   { path: "/", title: "Today", icon: "LayoutDashboard", section: "Command center", shortcut: "g h", phrases: ["home", "today", "dashboard", "start page", "main page", "command center"] },
   { path: "/launcher", title: "App Launcher", icon: "LayoutGrid", section: "Command center", shortcut: "g l", phrases: ["launcher", "app launcher", "apps", "applications", "all apps"] },
@@ -249,6 +252,14 @@ export function buildCommands(apps: AppEntry[]): Command[] {
       id: "act:briefing", title: "Start my day (briefing)", group: "Actions", icon: "Sunrise",
       phrases: ["start my day", "morning briefing", "briefing", "daily briefing", "read me my schedule", "read my schedule"],
       run: (ctx) => { ctx.navigate("/?briefing=1"); return "Opened today's briefing"; },
+    },
+    {
+      id: "act:edit-sidebar", title: "Edit sidebar (pin, hide, reorder pages)", group: "Actions", icon: "Pencil",
+      phrases: ["edit sidebar", "customize sidebar", "edit the sidebar", "arrange sidebar", "edit menu", "customize menu"],
+      run: () => {
+        if (typeof window !== "undefined") window.dispatchEvent(new Event(EDIT_SIDEBAR_EVENT));
+        return "Editing the sidebar";
+      },
     },
     {
       id: "act:projects-minimal", title: "Toggle minimal projects view", group: "Actions", icon: "Minimize2",

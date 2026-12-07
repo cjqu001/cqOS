@@ -2,14 +2,13 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { Icon } from "./Icon";
 import { Kbd } from "./ui";
-import { ROUTES } from "../core/commands";
+import { ROUTES, EDIT_SIDEBAR_EVENT, type RouteDef } from "../core/commands";
+import { ALWAYS_SHOWN, RESET_NAV, movePinned, navLayout, placePinned, toggleHidden, togglePin, type NavPrefs } from "../core/navLayout";
 import { useOS } from "../core/os";
 import { useCollection, useSettings } from "../core/store";
 import { useBackend } from "../core/backend";
 import { timeLabel } from "../core/dates";
 import { searchAll } from "../core/search";
-
-const SECTIONS = ["Command center", "Organize", "Knowledge & research", "Apps & media", "System"] as const;
 
 export function Shell({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useSettings();
@@ -53,13 +52,68 @@ export function Shell({ children }: { children: ReactNode }) {
 function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
   const [tasks] = useCollection("tasks");
   const [emails] = useCollection("emails");
+  const [settings, setSettings] = useSettings();
+  const [editing, setEditing] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [dragPath, setDragPath] = useState<string | null>(null);
   const counts: Record<string, number> = {
     "/inbox": tasks.filter((t) => t.status === "inbox").length,
     "/tasks": tasks.filter((t) => t.status === "next").length,
     "/email": emails.filter((e) => e.unread).length,
   };
+  const layout = navLayout(ROUTES, settings);
+  const moreOpen = editing || !!settings.sidebarMoreOpen;
+  const save = (p: NavPrefs) => setSettings(p);
+
+  // "edit sidebar" from the palette or voice.
+  useEffect(() => {
+    const on = () => { if (collapsed) onToggle(); setEditing(true); };
+    window.addEventListener(EDIT_SIDEBAR_EVENT, on);
+    return () => window.removeEventListener(EDIT_SIDEBAR_EVENT, on);
+  }, [collapsed, onToggle]);
+
+  const link = (r: RouteDef) => (
+    <NavLink key={r.path} to={r.path} end={r.path === "/"} className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`} title={collapsed ? r.title : undefined}>
+      <Icon name={r.icon} size={16} />
+      <span className="nav-label">{r.title}</span>
+      {counts[r.path] ? <span className="count">{counts[r.path]}</span> : null}
+    </NavLink>
+  );
+
+  const editRow = (r: RouteDef, kind: "pinned" | "more" | "hidden", i = 0, n = 0) => (
+    <div
+      key={r.path}
+      className={`nav-link nav-edit ${dragPath === r.path ? "dragging" : ""}`}
+      draggable={kind === "pinned"}
+      onDragStart={(e) => { setDragPath(r.path); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", r.title); }}
+      onDragOver={(e) => { if (dragPath && kind === "pinned") e.preventDefault(); }}
+      onDrop={(e) => { e.preventDefault(); if (dragPath && dragPath !== r.path) save(placePinned(settings, dragPath, r.path)); setDragPath(null); }}
+      onDragEnd={() => setDragPath(null)}
+    >
+      {kind === "pinned" ? <Icon name="GripVertical" size={14} className="grip" /> : null}
+      <Icon name={r.icon} size={16} />
+      <span className="nav-label">{r.title}</span>
+      <span className="nav-edit-actions">
+        {kind === "pinned" && <>
+          <button className="icon-btn sm" disabled={i === 0} onClick={() => save(movePinned(settings, r.path, -1))} aria-label={`Move ${r.title} up`} title="Move up"><Icon name="ArrowUp" size={12} /></button>
+          <button className="icon-btn sm" disabled={i === n - 1} onClick={() => save(movePinned(settings, r.path, 1))} aria-label={`Move ${r.title} down`} title="Move down"><Icon name="ArrowDown" size={12} /></button>
+        </>}
+        {kind !== "hidden" && (
+          <button className="icon-btn sm" onClick={() => save(togglePin(settings, r.path))} aria-label={kind === "pinned" ? `Unpin ${r.title}` : `Pin ${r.title}`} title={kind === "pinned" ? "Unpin (move to More)" : "Pin to top"}>
+            <Icon name={kind === "pinned" ? "PinOff" : "Pin"} size={12} />
+          </button>
+        )}
+        {!ALWAYS_SHOWN.has(r.path) && (
+          <button className="icon-btn sm" onClick={() => save(toggleHidden(settings, r.path))} aria-label={kind === "hidden" ? `Show ${r.title}` : `Hide ${r.title}`} title={kind === "hidden" ? "Show in sidebar" : "Hide (still in search and voice)"}>
+            <Icon name={kind === "hidden" ? "Eye" : "EyeOff"} size={12} />
+          </button>
+        )}
+      </span>
+    </div>
+  );
+
   return (
-    <aside className="sidebar" aria-label="Primary">
+    <aside className={`sidebar ${editing ? "editing" : ""}`} aria-label="Primary">
       <div className="brand">
         <div className="brand-mark" aria-hidden>CQ</div>
         <div className="brand-text">
@@ -68,23 +122,47 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
         </div>
       </div>
       <nav className="nav">
-        {SECTIONS.map((sec) => (
-          <div className="nav-section" key={sec}>
-            <div className="nav-section-title">{sec}</div>
-            {ROUTES.filter((r) => r.section === sec).map((r) => (
-              <NavLink key={r.path} to={r.path} end={r.path === "/"} className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`} title={collapsed ? r.title : undefined}>
-                <Icon name={r.icon} size={16} />
-                <span className="nav-label">{r.title}</span>
-                {counts[r.path] ? <span className="count">{counts[r.path]}</span> : null}
-              </NavLink>
-            ))}
+        <div className="nav-section">
+          {editing && <div className="nav-section-title">Pinned</div>}
+          {editing ? layout.pinned.map((r, i) => editRow(r, "pinned", i, layout.pinned.length)) : layout.pinned.map(link)}
+          {editing && dragPath && (
+            <div className="nav-drop-end" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); save(placePinned(settings, dragPath, null)); setDragPath(null); }}>Drop here for last</div>
+          )}
+        </div>
+        {(layout.more.length > 0 || editing) && (
+          <div className="nav-section">
+            <button className="nav-more" aria-expanded={moreOpen} disabled={editing} onClick={() => setSettings({ sidebarMoreOpen: !settings.sidebarMoreOpen })} title={collapsed ? "More pages" : undefined}>
+              {collapsed ? <Icon name="MoreHorizontal" size={16} /> : <><Icon name={moreOpen ? "ChevronDown" : "ChevronRight"} size={12} />More <span className="count">{layout.more.length}</span></>}
+            </button>
+            {moreOpen && (editing ? layout.more.map((r) => editRow(r, "more")) : layout.more.map(link))}
           </div>
-        ))}
+        )}
+        {editing && layout.hidden.length > 0 && (
+          <div className="nav-section">
+            <div className="nav-section-title">Hidden</div>
+            {layout.hidden.map((r) => editRow(r, "hidden"))}
+          </div>
+        )}
       </nav>
+      {editing && (
+        <div className="sidebar-edit-bar">
+          {confirmReset ? <>
+            <span className="tiny">Restore defaults?</span>
+            <button className="btn btn-sm" onClick={() => { save(RESET_NAV); setConfirmReset(false); }}>Restore</button>
+            <button className="btn btn-sm btn-ghost" onClick={() => setConfirmReset(false)}>Cancel</button>
+          </> : <>
+            <button className="btn btn-sm btn-ghost" onClick={() => setConfirmReset(true)} title="Today, Projects, Inbox, Knowledge, Apps"><Icon name="RotateCcw" size={13} />Restore defaults</button>
+            <button className="btn btn-sm btn-primary" onClick={() => { setEditing(false); setConfirmReset(false); }}>Done</button>
+          </>}
+        </div>
+      )}
       <div className="sidebar-foot">
         <button className="icon-btn" onClick={onToggle} aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} title={collapsed ? "Expand sidebar" : "Collapse sidebar"}>
           <Icon name={collapsed ? "PanelLeftOpen" : "PanelLeftClose"} size={16} />
         </button>
+        {!collapsed && !editing && (
+          <button className="icon-btn" onClick={() => setEditing(true)} aria-label="Edit sidebar" title="Edit sidebar: pin, hide, reorder"><Icon name="Pencil" size={14} /></button>
+        )}
         <span className="sidebar-foot-text tiny muted">v{__CQ_VERSION__} · {__CQ_COMMIT__}</span>
       </div>
     </aside>

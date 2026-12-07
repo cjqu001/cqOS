@@ -146,6 +146,22 @@ kbd {
 .collapsed .nav-link { justify-content: center; }
 .collapsed .brand { justify-content: center; padding: 0; }
 .sidebar-foot { border-top: 1px solid var(--border); padding: 8px; display: flex; gap: 6px; align-items: center; }
+.nav-more {
+  display: flex; align-items: center; gap: 4px; width: 100%; background: none; border: 0; cursor: pointer;
+  font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-3); padding: 4px 8px; font-weight: 600; border-radius: 6px;
+}
+.nav-more:hover:not(:disabled) { color: var(--text); background: var(--surface-hover); }
+.nav-more:disabled { cursor: default; }
+.nav-more .count { margin-left: auto; font-variant-numeric: tabular-nums; }
+.collapsed .nav-more { justify-content: center; padding: 6px 0; }
+.nav-edit { cursor: default; padding: 4px 6px; gap: 6px; }
+.nav-edit[draggable="true"] { cursor: grab; }
+.nav-edit .grip { color: var(--text-3); flex-shrink: 0; }
+.nav-edit .nav-label { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.nav-edit-actions { margin-left: auto; display: flex; gap: 1px; flex-shrink: 0; }
+.nav-edit.dragging { opacity: 0.4; }
+.nav-drop-end { margin: 4px 6px; padding: 6px; border: 1px dashed var(--border); border-radius: 6px; font-size: 11px; color: var(--text-3); text-align: center; }
+.sidebar-edit-bar { border-top: 1px solid var(--border); padding: 8px; display: flex; gap: 6px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
 
 .topbar {
   height: var(--topbar-h); flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding: 0 12px 0 14px;
@@ -629,3 +645,4 @@ kbd {
   border: 1px solid var(--accent); border-radius: var(--radius, 10px);
 }
 .monthly-reading .grow { min-width: 200px; color: var(--text); }
+.shell:has(.sidebar.editing) { grid-template-columns: 300px 1fr; }
