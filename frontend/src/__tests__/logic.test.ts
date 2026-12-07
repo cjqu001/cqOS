@@ -9,7 +9,7 @@ import { completeContext, contextSuggestions, parseContext } from "../core/conte
 import {
   projectProgress, needsAttention, taskCounts, matchesProjectSearch, applyQuickEdit, projectTasks, archiveProject, unarchiveProject,
   deleteProject, sortProjects, moveProject, nudgeProject, exportProjects, parseProjectImport, applyImport,
-  addGroup, renameGroup, moveGroup, sortedGroups, groupSections, setProjectGroup, moveProjectToCard, deleteGroup, moveTaskRelative,
+  addGroup, renameGroup, moveGroup, sortedGroups, groupSections, setProjectGroup, moveProjectToCard, deleteGroup, moveTaskRelative, newProject, cardTasks, setCardLayout, resetBoardLayout, splitPinned,
 } from "../apps/projects/util";
 import { citeKey, formatVancouver, renderCitations } from "../apps/research/cite";
 import { triageScore } from "../apps/comms/Email";
@@ -21,7 +21,7 @@ import { searchAll } from "../core/search";
 import { DEFAULT_APPS } from "../data/apps";
 import * as seed from "../data/seed";
 import { rel } from "../core/dates";
-import type { Task } from "../core/types";
+import type { Project, Task } from "../core/types";
 
 describe("launcher", () => {
   it("reorders apps and renumbers order", () => {
@@ -413,4 +413,27 @@ describe("placeGroup", () => {
   it("moves a group down into the target's place", () => expect(ids(placeGroup(g(["a", "b", "c"]), "a", "c"))).toEqual(["b", "c", "a"]));
   it("sends a group dropped on Ungrouped to the end", () => expect(ids(placeGroup(g(["a", "b", "c"]), "a", undefined))).toEqual(["b", "c", "a"]));
   it("ignores dropping a group on itself", () => expect(ids(placeGroup(g(["a", "b"]), "a", "a"))).toEqual(["a", "b"]));
+});
+
+describe("project board layout", () => {
+  const proj = (id: string, extra: Partial<Project> = {}): Project => ({ ...newProject({ id, name: id }, "2026-01-01"), ...extra });
+  const task = (id: string, projectId: string, status: Task["status"]): Task => ({ id, title: id, status, projectId, createdAt: "", source: "user" });
+  it("lists a card's unfinished tasks in stored order", () => {
+    const ts = [task("a", "p", "next"), task("b", "p", "done"), task("c", "q", "next"), task("d", "p", "waiting"), task("e", "p", "someday"), task("f", "p", "trash")];
+    expect(cardTasks("p", ts).map((t) => t.id)).toEqual(["a", "d"]);
+  });
+  it("sets and clears card layout, dropping defaults", () => {
+    let ps = [proj("p"), proj("q")];
+    ps = setCardLayout(ps, "p", { size: "wide", pinned: true });
+    expect(ps[0].card).toEqual({ size: "wide", pinned: true });
+    ps = setCardLayout(ps, "p", { pinned: false, size: undefined });
+    expect(ps[0].card).toBeUndefined();
+    expect(ps[1]).toEqual(proj("q"));
+  });
+  it("restores defaults and splits pinned cards", () => {
+    const ps = [proj("p", { card: { pinned: true } }), proj("q"), proj("r", { card: { size: "full" } })];
+    expect(splitPinned(ps).pinned.map((p) => p.id)).toEqual(["p"]);
+    expect(splitPinned(ps).rest.map((p) => p.id)).toEqual(["q", "r"]);
+    expect(resetBoardLayout(ps).every((p) => !p.card)).toBe(true);
+  });
 });

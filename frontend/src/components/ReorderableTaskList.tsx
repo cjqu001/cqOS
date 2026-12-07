@@ -9,7 +9,7 @@ import { moveTaskRelative } from "../apps/projects/util";
  * keyboard with Alt+↑ / Alt+↓ while a row has focus. The order is saved in the
  * tasks collection itself, so it sticks everywhere the tasks are listed.
  */
-export function ReorderableTaskList({ tasks, showProject = false }: { tasks: Task[]; showProject?: boolean }) {
+export function ReorderableTaskList({ tasks, showProject = false, compact = false }: { tasks: Task[]; showProject?: boolean; compact?: boolean }) {
   const [dragId, setDragId] = useState<string | null>(null);
   const [over, setOver] = useState<{ id: string; after: boolean } | null>(null);
 
@@ -20,6 +20,7 @@ export function ReorderableTaskList({ tasks, showProject = false }: { tasks: Tas
     draggable: true,
     className: [dragId === t.id ? "dragging" : "", over?.id === t.id && dragId !== t.id ? (over.after ? "drop-after" : "drop-before") : ""].join(" "),
     onDragStart: (e: DragEvent<HTMLLIElement>) => {
+      e.stopPropagation(); // a task drag must not also drag the card it sits in
       setDragId(t.id);
       e.dataTransfer.effectAllowed = "move";
       e.dataTransfer.setData("text/plain", t.title);
@@ -34,6 +35,7 @@ export function ReorderableTaskList({ tasks, showProject = false }: { tasks: Tas
     },
     onDrop: (e: DragEvent<HTMLLIElement>) => {
       e.preventDefault();
+      e.stopPropagation();
       if (dragId && over) move(dragId, over.id, over.after);
       end();
     },
@@ -51,7 +53,7 @@ export function ReorderableTaskList({ tasks, showProject = false }: { tasks: Tas
 
   return (
     <ul className="list reorderable" onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(null); }}>
-      {tasks.map((t, i) => <TaskRow key={t.id} task={t} showProject={showProject} grip rowProps={rowProps(t, i)} />)}
+      {tasks.map((t, i) => <TaskRow key={t.id} task={t} showProject={showProject} compact={compact} grip rowProps={rowProps(t, i)} />)}
     </ul>
   );
 }

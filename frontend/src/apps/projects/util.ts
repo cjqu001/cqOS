@@ -365,3 +365,39 @@ export function moveTaskRelative(tasks: Task[], id: string, targetId: string, af
   rest.splice(after ? i + 1 : i, 0, moving);
   return rest;
 }
+
+/* ---------- Board layout (Edit layout on the Projects page) ---------- */
+
+const OPEN_STATUSES = new Set(["inbox", "next", "waiting", "scheduled"]);
+
+/** A card's unfinished tasks, in the order you arranged them (the tasks array order is the priority). */
+export function cardTasks(projectId: string, tasks: Task[]): Task[] {
+  return tasks.filter((t) => t.projectId === projectId && OPEN_STATUSES.has(t.status));
+}
+
+/** Change one card's layout; fields set to their default are dropped so storage stays tidy. */
+export function setCardLayout(projects: Project[], id: string, patch: Partial<NonNullable<Project["card"]>>): Project[] {
+  return projects.map((p) => {
+    if (p.id !== id) return p;
+    const merged = { ...p.card, ...patch };
+    const card = Object.fromEntries(Object.entries(merged).filter(([, v]) => v !== undefined && v !== false)) as Project["card"];
+    const { card: _old, ...rest } = p;
+    void _old;
+    return card && Object.keys(card).length ? { ...rest, card } : rest;
+  });
+}
+
+/** Restore defaults: every card back to normal size, unpinned, expanded. */
+export function resetBoardLayout(projects: Project[]): Project[] {
+  return projects.map((p) => {
+    if (!p.card) return p;
+    const next = { ...p };
+    delete next.card;
+    return next;
+  });
+}
+
+/** Split the board into the Pinned section and the rest (pinned cards are not repeated in their group). */
+export function splitPinned(projects: Project[]): { pinned: Project[]; rest: Project[] } {
+  return { pinned: projects.filter((p) => p.card?.pinned), rest: projects.filter((p) => !p.card?.pinned) };
+}

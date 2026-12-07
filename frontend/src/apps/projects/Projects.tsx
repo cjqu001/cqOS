@@ -34,6 +34,7 @@ export default function Projects() {
   const [groups] = useCollection("projectGroups");
   const minimal = !!settings.projectsMinimal;
   const [controlsOpen, setControlsOpen] = useState(false);
+  const [editLayout, setEditLayout] = useState(false);
   const showControls = !minimal || controlsOpen;
   const filtersOn = !!query.trim() || cat !== "all" || showArchived || showDone;
   const [drag, setDrag] = useState<string | null>(null);
@@ -94,7 +95,7 @@ export default function Projects() {
 
   let body: React.ReactNode;
   if (view === "cards") {
-    body = <ProjectCards projects={filtered} tasks={tasks} groups={groups} query={query} sort={sort} onSortCustom={() => setSort("custom")} minimal={minimal} />;
+    body = <ProjectCards projects={filtered} tasks={tasks} groups={groups} query={query} sort={sort} onSortCustom={() => setSort("custom")} minimal={minimal} editLayout={editLayout} onDoneLayout={() => setEditLayout(false)} />;
   } else if (view === "kanban") {
     body = (
       <div className="kanban">
@@ -210,6 +211,12 @@ export default function Projects() {
             title={minimal ? "Show stats, toolbar and side panel again" : "Hide stats, toolbar and side panel"}>
             <Icon name={minimal ? "LayoutDashboard" : "Minimize2"} size={14} />{minimal ? "Full view" : "Minimal"}
           </button>
+          {view === "cards" && (
+            <button className={`btn btn-ghost${editLayout ? " on" : ""}`} aria-pressed={editLayout} title="Card sizes, pins, columns and drag handles"
+              onClick={() => { if (!editLayout) setSort("custom"); setEditLayout((v) => !v); }}>
+              <Icon name="LayoutDashboard" size={14} />{editLayout ? "Done editing" : "Edit layout"}
+            </button>
+          )}
           <button className="btn btn-primary" onClick={create}><Icon name="Plus" size={14} />New project</button>
         </>} />
       {!minimal && <div className="grid cols-4" style={{ marginBottom: 12 }}>

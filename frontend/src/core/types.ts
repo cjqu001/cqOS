@@ -139,6 +139,20 @@ export interface Project {
   groupId?: string;
   /** Status to restore when an archived project is unarchived. */
   statusBeforeArchive?: Exclude<ProjectStatus, "archived">;
+  /** How this project's card looks on the Projects board (Edit layout). */
+  card?: CardLayout;
+}
+
+/** Per-card layout on the Projects board. Unset fields mean the default. */
+export interface CardLayout {
+  /** normal = one column, wide = two, full = the whole row. */
+  size?: "wide" | "full";
+  /** Shown in the Pinned section above the groups. */
+  pinned?: boolean;
+  /** Folded to just the title. */
+  collapsed?: boolean;
+  /** Show every task even when the board shows the top 3. */
+  showAll?: boolean;
 }
 
 export type AccessRole = "owner" | "editor" | "commenter" | "viewer";
@@ -266,6 +280,15 @@ export interface BlogPost {
   site: "Blog" | "Website";
 }
 
+/** A reading that comes back once a month (see core/monthlyReading.ts). */
+export interface MonthlyReading {
+  title: string;
+  /** A URL, or the name of a file in the backend's private reading folder. */
+  source: string;
+  /** Month it was last opened, "YYYY-MM". */
+  readMonth?: string;
+}
+
 export interface Settings {
   displayName: string;
   theme: "system" | "light" | "dark";
@@ -278,17 +301,14 @@ export interface Settings {
   weekStartsMonday: boolean;
   /** Habit Tracker profile to read (the tracker supports several people). */
   habitProfile?: string;
+  /** Monthly reading shown on the dashboard from the 1st of each month until opened. */
+  monthlyReading?: MonthlyReading;
   /** Projects page: Ungrouped section folded away. */
   ungroupedCollapsed?: boolean;
-/** A reading that comes back once a month (see core/monthlyReading.ts). */
-export interface MonthlyReading {
-  title: string;
-  /** A URL, or the name of a file in the backend's private reading folder. */
-  source: string;
-  /** Month it was last opened, "YYYY-MM". */
-  readMonth?: string;
-}
-
+  /** Projects board: fixed number of card columns (unset = as many as fit). */
+  projectColumns?: number;
+  /** Projects board: show only each card's first 3 tasks. */
+  projectCardTop3?: boolean;
   /** Projects page: the view it opens on and how projects are ordered. */
   projectView?: string;
   projectSort?: ProjectSort;
@@ -301,8 +321,6 @@ export interface MonthlyReading {
   /** Google Calendar's embed address (a reference; events stay in Google). */
   googleCalendarEmbed?: string;
   /** Calendar page: show Google's embedded view or the CQ OS calendar. */
-  /** Monthly reading shown on the dashboard from the 1st of each month until opened. */
-  monthlyReading?: MonthlyReading;
   calendarSource?: "google" | "cqos";
 }
 

@@ -8,13 +8,15 @@ import { completeContext, contextSuggestions, parseContext } from "../core/conte
  * (click one, or type "@cal…" and pick from the list). No context is set
  * unless you choose one. Focus stays in the box for the next task.
  */
-export function QuickAddTask({ onAdd, placeholder = "Add a next action and press Enter", className = "add-task-row" }: {
+export function QuickAddTask({ onAdd, placeholder = "Add a next action and press Enter", className = "add-task-row", contexts = true }: {
   onAdd: (title: string, context?: string) => void; placeholder?: string; className?: string;
+  /** Offer context suggestions while typing (off on the compact project cards). */
+  contexts?: boolean;
 }) {
   const [text, setText] = useState("");
   const [context, setContext] = useState("");
   const input = useRef<HTMLInputElement>(null);
-  const typing = contextSuggestions(text);
+  const typing = contexts ? contextSuggestions(text) : [];
 
   const submit = () => {
     const parsed = parseContext(text);
@@ -37,7 +39,7 @@ export function QuickAddTask({ onAdd, placeholder = "Add a next action and press
       </div>
       {typing.length > 0
         ? <ContextChips label="Context:" options={typing} value="" onChange={(c) => c && pickTyped(c)} />
-        : text.trim() && !parseContext(text).context && <ContextChips value={context} onChange={setContext} />}
+        : contexts && text.trim() && !parseContext(text).context && <ContextChips value={context} onChange={setContext} />}
     </form>
   );
 }
