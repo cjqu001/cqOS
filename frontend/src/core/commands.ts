@@ -257,6 +257,11 @@ export function buildCommands(apps: AppEntry[]): Command[] {
       phrases: ["daily review", "start daily review"],
       run: (ctx) => { ctx.navigate("/review?mode=daily"); return "Started daily review"; },
     },
+    {
+      id: "act:monthly-review", title: "Start monthly review", group: "Actions", icon: "Calendar",
+      phrases: ["monthly review", "start monthly review", "start my monthly review"],
+      run: (ctx) => { ctx.navigate("/review?mode=monthly"); return "Started monthly review"; },
+    },
   ];
 
   const appCommands: Command[] = [...apps]

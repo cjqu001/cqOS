@@ -23,3 +23,6 @@ backend/data/
 Thumbs.db
 .vscode/
 node_modules/
+
+# personal files served locally, never committed or deployed
+frontend/public/private/

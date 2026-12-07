@@ -15,7 +15,7 @@ export const VOICE_SPEC: [string, string][] = [
   ["Open my book reader", "app:ebooks"], ["Open Zotero", "nav:/zotero"], ["Open my research", "nav:/research"],
   ["Open academic writing", "nav:/writing"], ["Show my files", "nav:/files"], ["Open GitHub", "app:github"],
   ["Open my blog", "nav:/blog"], ["Show my inbox", "nav:/inbox"], ["Open my knowledge base", "nav:/knowledge"],
-  ["Start my weekly review", "nav:/review"], ["Show the ecosystem map", "nav:/map"], ["Go back", "act:back"], ["Go home", "nav:/"],
+  ["Start my weekly review", "nav:/review"], ["Start my monthly review", "act:monthly-review"], ["Show the ecosystem map", "nav:/map"], ["Go back", "act:back"], ["Go home", "nav:/"],
   ["Hey CQ, could you please open jelly fin", "app:jellyfin"], ["take me to my schedule", "nav:/calendar"], ["what should I work on next", "act:engage"],
   ["add task call the lab about results", "act:capture"], ["remind me to renew the parking permit", "act:capture"], ["search for telehealth", "act:search"],
   ["what am I waiting on", "act:waiting"], ["start my day", "act:briefing"],
