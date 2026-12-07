@@ -1,5 +1,22 @@
 # Progress log
 
+## 2026-12-07 — Handoff priorities 1–3 (minimal, keyboard-first)
+
+### Built
+- **Project board:** open tasks inline on each card (tick, edit, drag, rapid add); *Edit layout* for columns, top 3, card width, pin, fold and restore defaults (`e8802a2`).
+- **Sidebar:** Today, Projects, Inbox, Knowledge, Apps by default; everything else under a folded *More*; edit mode to pin, hide, reorder and restore (`190039e`, `core/navLayout.ts`).
+- **Ideas panel:** lightbulb / Alt+I / voice; autosaves, records page and time, search, edit, make task, delete with undo (`fa56a87`, `core/ideas.ts`). Modelled on the Habit Tracker's sticky dev note (the `cjqu001/habit-tracker` GitHub repo is empty; the code was found in a local copy).
+
+### Decisions and limits
+- Cards hide context, priority and energy (handoff); the project page and task editor keep context suggestions.
+- "Edit layout" exists for the Projects board and the sidebar. The Today dashboard keeps its fixed order (CLAUDE.md rule 8), so it has no layout editor.
+- Hidden sidebar pages stay reachable from search, shortcuts and voice; Today and Settings can't be hidden.
+- Handoff items 4–5 (blog editor, Import-BlogMarkdown.ps1) are left to the blog session; item 6 (morning screenshot) is deferred.
+- Screenshots and the design book were not regenerated (`npm run docs`).
+
+### Tests
+- Frontend 174/174, backend 13/13, tsc and ESLint clean. Each feature checked in the browser; test data removed afterwards.
+
 ## 2026-11-27 — Phase 1 milestone (v0.1.0)
 
 **Environment found:** empty public repo `cjqu001/cqOS`; Windows 11 desktop with Node 24, Python 3.11 (FastAPI, uvicorn, faster-whisper preinstalled), Chrome, pandoc 3.10, Docker, `gh` authenticated, NVIDIA RTX 5070 Ti (CUDA runtime libs for CTranslate2 not installed → Whisper runs on CPU).
