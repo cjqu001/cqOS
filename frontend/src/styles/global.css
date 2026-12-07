@@ -455,6 +455,9 @@ kbd {
 .project-group { border-radius: var(--radius); }
 .project-group.over { outline: 2px dashed var(--accent); outline-offset: 4px; }
 .group-head { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; min-height: 28px; }
+.group-head[draggable="true"] { cursor: grab; }
+.group-grip { width: 14px; display: inline-flex; color: var(--text-3); opacity: 0; transition: opacity 0.12s; }
+.group-head:hover .group-grip { opacity: 1; }
 .group-name { margin: 0; font-size: 13.5px; font-weight: 650; cursor: default; }
 .group-name-input { width: min(320px, 60vw); height: 28px; font-weight: 600; }
 .group-actions { display: inline-flex; gap: 2px; opacity: 0.55; transition: opacity 0.12s; }

@@ -305,6 +305,18 @@ export function moveGroup(groups: ProjectGroup[], id: string, dir: -1 | 1): Proj
   return list.map((g, k) => ({ ...g, order: k }));
 }
 
+/** Drag a group onto another: it takes that group's place (before it when moving up, after it when moving down). */
+export function placeGroup(groups: ProjectGroup[], id: string, targetId: string | undefined): ProjectGroup[] {
+  const list = sortedGroups(groups);
+  const from = list.findIndex((g) => g.id === id);
+  // Dropping on Ungrouped (no target) sends the group to the end; the target's original index is the new slot either way.
+  const to = targetId === undefined ? list.length - 1 : list.findIndex((g) => g.id === targetId);
+  if (from < 0 || to < 0 || from === to) return groups;
+  const [moved] = list.splice(from, 1);
+  list.splice(to, 0, moved);
+  return list.map((g, k) => ({ ...g, order: k }));
+}
+
 /** Delete a group; its projects stay and become Ungrouped. */
 export function deleteGroup(groups: ProjectGroup[], projects: Project[], id: string): { groups: ProjectGroup[]; projects: Project[] } {
   return { groups: groups.filter((g) => g.id !== id), projects: projects.map((p) => (p.groupId === id ? ungroup(p) : p)) };

@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { mergeGroups } from "../core/backend";
+import { placeGroup } from "../apps/projects/util";
 import { moveApp } from "../apps/launcher/Launcher";
 import { validateUrl } from "../apps/launcher/AppEditor";
 import { rankForEngage } from "../apps/gtd/Tasks";
@@ -390,4 +392,25 @@ describe("Google Calendar embed", () => {
     expect(parseGoogleCalendarEmbed("hello").ok).toBe(false);
     expect(parseGoogleCalendarEmbed("  ").ok).toBe(false);
   });
+});
+
+describe("mergeGroups", () => {
+  it("keeps browser-only groups and lets the server copy win on the same id", () => {
+    const local = [{ id: "a", name: "Local A", order: 0 }, { id: "b", name: "Only local", order: 1 }];
+    const remote = [{ id: "a", name: "Server A", order: 0 }, { id: "c", name: "Only server", order: 2 }];
+    expect(mergeGroups(local, remote)).toEqual([
+      { id: "a", name: "Server A", order: 0 },
+      { id: "b", name: "Only local", order: 1 },
+      { id: "c", name: "Only server", order: 2 },
+    ]);
+  });
+});
+
+describe("placeGroup", () => {
+  const g = (ids: string[]) => ids.map((id, order) => ({ id, name: id, order }));
+  const ids = (list: { id: string; order: number }[]) => [...list].sort((a, b) => a.order - b.order).map((x) => x.id);
+  it("moves a group up into the target's place", () => expect(ids(placeGroup(g(["a", "b", "c"]), "c", "a"))).toEqual(["c", "a", "b"]));
+  it("moves a group down into the target's place", () => expect(ids(placeGroup(g(["a", "b", "c"]), "a", "c"))).toEqual(["b", "c", "a"]));
+  it("sends a group dropped on Ungrouped to the end", () => expect(ids(placeGroup(g(["a", "b", "c"]), "a", undefined))).toEqual(["b", "c", "a"]));
+  it("ignores dropping a group on itself", () => expect(ids(placeGroup(g(["a", "b"]), "a", "a"))).toEqual(["a", "b"]));
 });

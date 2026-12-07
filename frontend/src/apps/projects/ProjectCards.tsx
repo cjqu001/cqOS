@@ -3,10 +3,10 @@ import { Link } from "react-router-dom";
 import { Icon } from "../../components/Icon";
 import { Bar, DueBadge, Empty } from "../../components/ui";
 import { uid } from "../../core/dates";
-import { store } from "../../core/store";
+import { store, useSettings } from "../../core/store";
 import type { Project, ProjectGroup, ProjectSort, Task } from "../../core/types";
 import {
-  addGroup, applyQuickEdit, archiveProject, deleteGroup, deleteProject, groupSections, moveGroup, moveProjectToCard, nudgeProject,
+  addGroup, applyQuickEdit, archiveProject, deleteGroup, deleteProject, groupSections, moveGroup, moveProjectToCard, nudgeProject, placeGroup,
   projectTasks, renameGroup, setProjectGroup, sortedGroups, taskCounts, unarchiveProject, type ChecklistItem, type QuickEditDraft,
 } from "./util";
 
@@ -44,6 +44,8 @@ export function ProjectCards({ projects, tasks, groups, query, sort, onSortCusto
   const [over, setOver] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [confirmGroup, setConfirmGroup] = useState<string | null>(null);
+  const [dragGroup, setDragGroup] = useState<string | null>(null);
+  const [settings, setSettings] = useSettings();
   const open = projects.find((p) => p.id === openId) ?? null;
   const custom = sort === "custom";
   const searching = !!query.trim();
@@ -54,7 +56,7 @@ export function ProjectCards({ projects, tasks, groups, query, sort, onSortCusto
 
   const setGroups = (fn: (g: ProjectGroup[]) => ProjectGroup[]) => store.set("projectGroups", fn);
   const newGroup = () => { const id = uid("g"); setGroups((g) => addGroup(g, "New group", id)); setRenaming(id); };
-  const endDrag = () => { setDrag(null); setOver(null); };
+  const endDrag = () => { setDrag(null); setDragGroup(null); setOver(null); };
 
   return (
     <>
@@ -64,21 +66,29 @@ export function ProjectCards({ projects, tasks, groups, query, sort, onSortCusto
         {sections.map(({ group, projects: list }) => {
           const key = group?.id ?? "ungrouped";
           const gi = group ? ordered.findIndex((g) => g.id === group.id) : -1;
-          const collapsed = !!group?.collapsed && !searching;
+          const collapsed = (group ? !!group.collapsed : !!settings.ungroupedCollapsed) && !searching;
           const showHead = groups.length > 0;
           return (
             <section key={key} className={`project-group${over === `group:${key}` ? " over" : ""}`} aria-label={group?.name ?? "Ungrouped"}
-              onDragOver={(e) => { if (drag) { e.preventDefault(); setOver(`group:${key}`); } }}
+              onDragOver={(e) => { if (drag || (dragGroup && dragGroup !== group?.id)) { e.preventDefault(); setOver(`group:${key}`); } }}
               onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(null); }}
-              onDrop={(e) => { e.preventDefault(); if (drag) store.set("projects", (ps) => setProjectGroup(ps, drag, group?.id)); endDrag(); }}>
+              onDrop={(e) => {
+                e.preventDefault();
+                if (drag) store.set("projects", (ps) => setProjectGroup(ps, drag, group?.id));
+                else if (dragGroup) setGroups((g) => placeGroup(g, dragGroup, group?.id));
+                endDrag();
+              }}>
               {showHead && (
-                <div className="group-head">
-                  {group
-                    ? <button className="icon-btn sm" aria-label={collapsed ? `Expand ${group.name}` : `Collapse ${group.name}`} aria-expanded={!collapsed}
-                        onClick={() => setGroups((g) => g.map((x) => (x.id === group.id ? { ...x, collapsed: !x.collapsed } : x)))}>
-                        <Icon name={collapsed ? "ChevronRight" : "ChevronDown"} size={14} />
-                      </button>
-                    : <span style={{ width: 24 }} />}
+                <div className="group-head" draggable={!!group && renaming !== group.id && !searching}
+                  onDragStart={(e) => { if (!group) return; e.dataTransfer.effectAllowed = "move"; setDragGroup(group.id); }} onDragEnd={endDrag}
+                  title={group ? "Drag to reorder groups" : undefined}>
+                  {group ? <span className="group-grip" aria-hidden="true"><Icon name="GripVertical" size={14} /></span> : <span className="group-grip" />}
+                  <button className="icon-btn sm" aria-label={collapsed ? `Expand ${group?.name ?? "Ungrouped"}` : `Collapse ${group?.name ?? "Ungrouped"}`} aria-expanded={!collapsed}
+                    onClick={() => group
+                      ? setGroups((g) => g.map((x) => (x.id === group.id ? { ...x, collapsed: !x.collapsed } : x)))
+                      : setSettings({ ungroupedCollapsed: !settings.ungroupedCollapsed })}>
+                    <Icon name={collapsed ? "ChevronRight" : "ChevronDown"} size={14} />
+                  </button>
                   {group && renaming === group.id
                     ? <input className="input group-name-input" autoFocus defaultValue={group.name} aria-label="Group name" maxLength={80}
                         onFocus={(e) => e.currentTarget.select()}

@@ -278,6 +278,8 @@ export interface Settings {
   weekStartsMonday: boolean;
   /** Habit Tracker profile to read (the tracker supports several people). */
   habitProfile?: string;
+  /** Projects page: Ungrouped section folded away. */
+  ungroupedCollapsed?: boolean;
   /** Projects page: the view it opens on and how projects are ordered. */
   projectView?: string;
   projectSort?: ProjectSort;

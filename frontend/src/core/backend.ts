@@ -4,6 +4,7 @@
 // recognition becomes available.
 import { useEffect, useState } from "react";
 import { store, type Key } from "./store";
+import type { ProjectGroup } from "./types";
 
 export interface BackendStatus {
   ok: boolean;
@@ -26,7 +27,14 @@ function setStatus(s: BackendStatus) {
   listeners.forEach((l) => l(s));
 }
 
-const SYNCED: Key[] = ["apps", "categories", "tasks", "projects", "habits", "settings", "notes", "manuscripts"];
+const SYNCED: Key[] = ["apps", "categories", "tasks", "projects", "projectGroups", "habits", "settings", "notes", "manuscripts"];
+
+/** Groups were browser-only before they synced, so merge them by id instead of letting the server copy replace them. */
+export function mergeGroups(local: ProjectGroup[], remote: ProjectGroup[]): ProjectGroup[] {
+  const byId = new Map(local.map((g) => [g.id, g]));
+  remote.forEach((g) => byId.set(g.id, g));
+  return [...byId.values()];
+}
 
 export async function connectBackend(): Promise<BackendStatus> {
   if (__CQ_DEMO__ && !apiBase()) {
@@ -44,7 +52,12 @@ export async function connectBackend(): Promise<BackendStatus> {
     const stateRes = await fetch(`${apiBase()}/api/state`);
     const remote = (await stateRes.json()) as Record<string, unknown>;
     for (const k of SYNCED) {
-      if (remote[k] !== undefined && remote[k] !== null) store.hydrate(k, remote[k] as never);
+      if (k === "projectGroups" && Array.isArray(remote[k])) {
+        const remoteGroups = remote[k] as ProjectGroup[];
+        const merged = mergeGroups(store.get("projectGroups"), remoteGroups);
+        store.hydrate(k, merged);
+        if (merged.length !== remoteGroups.length) await saveRemote(k, merged);
+      } else if (remote[k] !== undefined && remote[k] !== null) store.hydrate(k, remote[k] as never);
       else await saveRemote(k, store.get(k));
     }
     store.setRemote((k, v) => { if (SYNCED.includes(k)) void saveRemote(k, v); });
