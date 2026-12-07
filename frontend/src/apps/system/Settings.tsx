@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Icon } from "../../components/Icon";
 import { PageHead, Panel, Seg, Tabs } from "../../components/ui";
-import { connectBackend, useBackend } from "../../core/backend";
+import { apiBase, connectBackend, useBackend } from "../../core/backend";
+import { markReading, monthKey, readingConfigured, readingDue, readingHref } from "../../core/monthlyReading";
 import { useOS } from "../../core/os";
 import { store, useSettings, type Collections } from "../../core/store";
 import { ADAPTERS } from "../../core/adapters";
@@ -50,6 +51,7 @@ export default function SettingsPage() {
             <p className="small dim">Priority order is fixed: <b>1 Habits → 2 Work → 3 Important</b>. Widget customization (show/hide/reorder lower rows) is planned for Phase 8; the data model already separates widgets from the layout.</p>
             <p className="small dim" style={{ marginTop: 8 }}>Applications are managed in the <Link to="/launcher">Launcher</Link>.</p>
           </Panel>
+          <MonthlyReadingSettings />
           <Panel title="Accessibility" icon="Eye">
             <ul className="small dim" style={{ margin: 0, paddingLeft: 18, lineHeight: 1.7 }}>
               <li>Full keyboard navigation, skip link, visible focus rings, ARIA labels.</li>
@@ -143,5 +145,42 @@ export default function SettingsPage() {
         </Panel>
       )}
     </div>
+  );
+}
+
+/** The reading that comes back on the dashboard every month (e.g. Monthly Motivation). */
+function MonthlyReadingSettings() {
+  const [s, set] = useSettings();
+  const backend = useBackend();
+  const [files, setFiles] = useState<string[]>([]);
+  const r = s.monthlyReading ?? { title: "", source: "" };
+  useEffect(() => {
+    if (!backend.ok) return;
+    fetch(`${apiBase()}/api/reading`).then((res) => res.json()).then((b: { files?: string[] }) => setFiles(b.files ?? [])).catch(() => setFiles([]));
+  }, [backend.ok]);
+  const update = (patch: Partial<typeof r>) => set({ monthlyReading: { ...r, ...patch } });
+  return (
+    <Panel title="Monthly reading" icon="BookOpen">
+      <div className="col" style={{ gap: 10 }}>
+        <label className="field"><span>Title</span><input className="input" aria-label="Monthly reading title" value={r.title} placeholder="Monthly Motivation" onChange={(e) => update({ title: e.target.value })} /></label>
+        <label className="field"><span>File or link</span>
+          <input className="input" aria-label="Monthly reading file or link" list="reading-files" value={r.source} placeholder="Monthly_Motivation.pdf or https://…" onChange={(e) => update({ source: e.target.value })} />
+          <datalist id="reading-files">{files.map((f) => <option key={f} value={f} />)}</datalist>
+        </label>
+        <p className="tiny muted" style={{ margin: 0 }}>
+          From the 1st of each month it shows at the top of Today until you open it, then stays one click away in the dashboard header (or say “open monthly motivation”).
+          Files go in <code>backend/data/reading</code> on this PC — private, never in git.{!backend.ok && " Files need the CQ OS backend running; links work anywhere."}
+        </p>
+        {readingConfigured(r) && (
+          <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+            <a className="btn btn-sm" href={readingHref(r)} target="_blank" rel="noreferrer"><Icon name="ExternalLink" size={13} />Open</a>
+            {readingDue(r)
+              ? <button className="btn btn-sm" onClick={() => markReading(monthKey())}>Mark read this month</button>
+              : <button className="btn btn-sm" onClick={() => markReading(undefined)}>Show on dashboard again</button>}
+            <span className="tiny muted" style={{ alignSelf: "center" }}>{readingDue(r) ? "Showing on the dashboard now" : `Read this month`}</span>
+          </div>
+        )}
+      </div>
+    </Panel>
   );
 }

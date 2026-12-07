@@ -150,3 +150,22 @@ def test_habits_day_forwards_to_tracker(client, monkeypatch):
     assert seen[0][2]["habit_id"] == 8 and seen[0][2]["value"] == 5
     assert client.post("/api/integrations/habits/day", json={"habitId": 8}).status_code == 400
     assert len(seen) == 1  # invalid requests never reach the tracker
+
+
+def test_reading_lists_and_serves_only_files_in_its_folder(client, monkeypatch, tmp_path):
+    (tmp_path / "Monthly_Motivation.pdf").write_bytes(b"%PDF-1.4 test")
+    (tmp_path / "notes.exe").write_bytes(b"x")
+    (tmp_path.parent / "secret.pdf").write_bytes(b"%PDF secret")
+    monkeypatch.setenv("CQOS_READING", str(tmp_path))
+    assert client.get("/api/reading").json() == {"files": ["Monthly_Motivation.pdf"]}
+    r = client.get("/api/reading/Monthly_Motivation.pdf")
+    assert r.status_code == 200 and r.content.startswith(b"%PDF") and "inline" in r.headers["content-disposition"]
+    assert client.get("/api/reading/notes.exe").status_code == 400
+    for bad in ("..%2Fsecret.pdf", "%2E%2E%2Fsecret.pdf", "..\secret.pdf"):
+        assert b"secret" not in client.get(f"/api/reading/{bad}").content
+    assert client.get("/api/reading/missing.pdf").status_code == 404
+
+
+def test_reading_without_folder_is_empty(client, monkeypatch, tmp_path):
+    monkeypatch.setenv("CQOS_READING", str(tmp_path / "nope"))
+    assert client.get("/api/reading").json() == {"files": []}

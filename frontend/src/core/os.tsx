@@ -8,6 +8,7 @@ import type { AppEntry, Task } from "./types";
 import { useBackend } from "./backend";
 import { liveHabits, logHabit } from "./habitFeed";
 import { describeEdit, parseHabitLog, resolveHabitLog } from "./habitVoice";
+import { openMonthlyReading } from "./monthlyReading";
 import { engines, listen, pickEngine, speak, type EngineInfo, type Listening } from "./voice";
 
 export interface Toast { id: string; text: string; action?: { label: string; run: () => void } }
@@ -113,6 +114,7 @@ export function OSProvider({ children }: { children: ReactNode }) {
       store.set("settings", (s) => ({ ...s, projectsMinimal: on }));
       return on ? "Minimal projects view on" : "Full projects view on";
     },
+    openMonthlyReading,
     logHabit: (arg: string) => {
       const habits = liveHabits();
       if (!habits.length) return "Habit logging needs your Habit Tracker connected (backend running + URL in the launcher)";

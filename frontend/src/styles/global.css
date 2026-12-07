@@ -597,3 +597,12 @@ kbd {
 @media (max-width: 900px) { .mobile-only { display: inline-grid !important; } }
 
 .link-btn { background: none; border: 0; padding: 0; color: var(--accent-text); cursor: pointer; font: inherit; text-decoration: underline; text-underline-offset: 2px; }
+
+/* Monthly reading strip (dashboard, until this month's reading is opened) */
+.monthly-reading {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  margin-bottom: var(--gap); padding: 10px 14px;
+  background: var(--accent-soft); color: var(--accent-text);
+  border: 1px solid var(--accent); border-radius: var(--radius, 10px);
+}
+.monthly-reading .grow { min-width: 200px; color: var(--text); }

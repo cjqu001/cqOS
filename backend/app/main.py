@@ -6,6 +6,7 @@ A deliberately small FastAPI service (modular monolith):
 * ``/api/state[/{key}]``     – JSON document store for CQ OS collections (SQLite)
 * ``/api/health/app``        – availability check for launcher apps (service indicators)
 * ``/api/integrations/habits`` – the user's Habit Tracker (read; POST ``/day`` to log one day)
+* ``/api/reading[/{name}]``  – private reading files (e.g. the monthly motivation PDF) kept in backend/data/reading
 * ``/api/voice/transcribe``  – local speech recognition with faster-whisper
 * ``/``                      – serves the built frontend (frontend/dist) when present
 
@@ -35,6 +36,12 @@ ROOT = Path(__file__).resolve().parents[2]
 DIST = Path(os.environ.get("CQOS_FRONTEND_DIST", ROOT / "frontend" / "dist"))
 KEY_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9_-]{0,63}$")
 MAX_DOC_BYTES = 5 * 1024 * 1024
+READING_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 _.()-]{0,120}\.(pdf|md|html|txt|epub)$", re.IGNORECASE)
+
+
+def reading_dir() -> Path:
+    """Private reading files live outside git (backend/data is ignored) so nothing personal or copyrighted is published."""
+    return Path(os.environ.get("CQOS_READING", ROOT / "backend" / "data" / "reading"))
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
@@ -155,6 +162,25 @@ async def habits_set_day(request: Request):
         return {"ok": True, **(await habits.set_day(base, payload))}
     except (httpx.HTTPError, ValueError) as exc:
         return JSONResponse({"ok": False, "error": f"Habit Tracker didn’t accept it ({type(exc).__name__})"}, status_code=502)
+
+
+@app.get("/api/reading")
+def list_reading() -> dict:
+    d = reading_dir()
+    files = sorted(p.name for p in d.iterdir() if p.is_file() and READING_RE.match(p.name)) if d.is_dir() else []
+    return {"files": files}
+
+
+@app.get("/api/reading/{name}")
+def get_reading(name: str):
+    if not READING_RE.match(name):
+        raise HTTPException(400, "invalid name")
+    d = reading_dir().resolve()
+    target = (d / name).resolve()
+    if target.parent != d or not target.is_file():
+        raise HTTPException(404, "not found")
+    # inline so the browser's own PDF viewer opens it
+    return FileResponse(target, headers={"Content-Disposition": f'inline; filename="{name}"', "Cache-Control": "no-store"})
 
 
 @app.post("/api/voice/transcribe")

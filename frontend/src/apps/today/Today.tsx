@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Icon } from "../../components/Icon";
 import { HabitWidget } from "../../components/HabitWidget";
+import { MonthlyReadingBanner, MonthlyReadingButton } from "../../components/MonthlyReading";
 import { TaskRow, kindIcon } from "../../components/TaskRow";
 import { Avatars, Bar, DueBadge, Panel, SourceBadge } from "../../components/ui";
 import { buildBriefing } from "../../core/briefing";
@@ -59,11 +60,14 @@ export default function Today() {
           <p className="sub">{new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" })} · {todays.length} events · {work.length} next actions · {inbox.length} to clarify</p>
         </div>
         <div className="actions">
+          <MonthlyReadingButton />
           <button className="btn" onClick={() => speak(briefing.spoken)}><Icon name="Volume2" size={14} />Read briefing</button>
           <Link className="btn" to="/review?mode=daily"><Icon name="Sun" size={14} />Daily review</Link>
           <button className="btn btn-primary" onClick={() => os.setCaptureOpen(true)}><Icon name="Plus" size={14} />Capture</button>
         </div>
       </header>
+
+      <MonthlyReadingBanner />
 
       {/* Priority row: 1 Habits · 2 Work · 3 Important — order is fixed by design */}
       <div className="grid dash-priorities" style={{ marginBottom: "var(--gap)" }}>

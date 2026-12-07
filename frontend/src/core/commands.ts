@@ -16,6 +16,8 @@ export interface CommandContext {
   logHabit?: (arg: string) => string;
   /** Turn the minimal Projects page on/off; returns the result text. */
   toggleProjectsMinimal?: () => string;
+  /** Open the monthly reading (e.g. Monthly Motivation); null when none is set. */
+  openMonthlyReading?: () => string | null;
 }
 
 export interface Command {
@@ -196,6 +198,16 @@ export function buildCommands(apps: AppEntry[]): Command[] {
     {
       id: "act:back", title: "Go back", group: "Actions", icon: "ArrowLeft", phrases: ["back", "go back", "previous", "previous page"],
       run: (ctx) => { ctx.back(); return "Went back"; },
+    },
+    {
+      id: "act:monthly-reading", title: "Open monthly reading (Monthly Motivation)", group: "Actions", icon: "BookOpen",
+      phrases: ["monthly motivation", "my monthly motivation", "monthly reading", "my monthly reading", "motivation"],
+      run: (ctx) => {
+        const msg = ctx.openMonthlyReading?.();
+        if (msg) return msg;
+        ctx.navigate("/settings?tab=general");
+        return "No monthly reading set yet — add one in Settings";
+      },
     },
     {
       id: "act:log-habit", title: "Log a habit", group: "Actions", icon: "CheckCircle2", phrases: ["log a habit", "log habit"],

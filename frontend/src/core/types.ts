@@ -280,6 +280,15 @@ export interface Settings {
   habitProfile?: string;
   /** Projects page: Ungrouped section folded away. */
   ungroupedCollapsed?: boolean;
+/** A reading that comes back once a month (see core/monthlyReading.ts). */
+export interface MonthlyReading {
+  title: string;
+  /** A URL, or the name of a file in the backend's private reading folder. */
+  source: string;
+  /** Month it was last opened, "YYYY-MM". */
+  readMonth?: string;
+}
+
   /** Projects page: the view it opens on and how projects are ordered. */
   projectView?: string;
   projectSort?: ProjectSort;
@@ -292,6 +301,8 @@ export interface Settings {
   /** Google Calendar's embed address (a reference; events stay in Google). */
   googleCalendarEmbed?: string;
   /** Calendar page: show Google's embedded view or the CQ OS calendar. */
+  /** Monthly reading shown on the dashboard from the 1st of each month until opened. */
+  monthlyReading?: MonthlyReading;
   calendarSource?: "google" | "cqos";
 }
 
