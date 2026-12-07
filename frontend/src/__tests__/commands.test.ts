@@ -41,6 +41,13 @@ describe("interpret — variations", () => {
     expect(s?.command.id).toBe("act:search");
     expect(s?.arg).toBe("the article about telehealth");
   });
+  it("opens Ideas or saves one straight from voice", () => {
+    for (const t of ["ideas", "open ideas", "new idea"]) expect(id(t)).toBe("act:ideas");
+    const hit = interpret("idea: a calmer weekly review template", commands);
+    expect(hit?.command.id).toBe("act:ideas");
+    expect(hit?.arg).toBe("a calmer weekly review template");
+    expect(interpret("new idea about telehealth follow-ups", commands)?.arg).toBe("telehealth follow ups");
+  });
   it("opens sidebar editing", () => {
     for (const t of ["edit sidebar", "customize the sidebar", "edit menu"]) expect(id(t)).toBe("act:edit-sidebar");
   });

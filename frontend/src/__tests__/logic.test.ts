@@ -23,6 +23,7 @@ import * as seed from "../data/seed";
 import { rel } from "../core/dates";
 import type { Project, Task } from "../core/types";
 import { ROUTES } from "../core/commands";
+import { editIdea, filterIdeas, ideaToTask, newIdea, pageTitle, pruneEmpty } from "../core/ideas";
 import { DEFAULT_PINNED, RESET_NAV, movePinned, navLayout, pinnedPaths, placePinned, toggleHidden, togglePin } from "../core/navLayout";
 
 describe("launcher", () => {
@@ -465,5 +466,30 @@ describe("sidebar layout", () => {
   it("never hides Today or Settings", () => {
     expect(toggleHidden({}, "/settings")).toEqual({});
     expect(navLayout(ROUTES, { sidebarHidden: ["/settings"] }).more.some((r) => r.path === "/settings")).toBe(true);
+  });
+});
+
+describe("ideas", () => {
+  const now = "2026-12-07T10:00:00.000Z";
+  it("names the page an idea came from", () => {
+    expect(pageTitle("/projects/p1", ROUTES)).toBe("Projects");
+    expect(pageTitle("/", ROUTES)).toBe("Today");
+    expect(pageTitle("/nowhere", ROUTES)).toBe("/nowhere");
+  });
+  it("edits, prunes empty ones and searches newest first", () => {
+    const a = { ...newIdea("first", "/", "Today", "2026-12-01T00:00:00Z"), id: "a" };
+    const b = { ...newIdea("second about grants", "/projects", "Projects", "2026-12-02T00:00:00Z"), id: "b" };
+    let xs = editIdea([a, b], "a", "first, revised", now);
+    expect(xs[0]).toMatchObject({ text: "first, revised", updatedAt: now });
+    expect(editIdea(xs, "b", b.text, now)[1]).toBe(xs[1]);
+    expect(filterIdeas(xs, "").map((i) => i.id)).toEqual(["b", "a"]);
+    expect(filterIdeas(xs, "projects").map((i) => i.id)).toEqual(["b"]);
+    xs = editIdea(xs, "a", "  ", now);
+    expect(pruneEmpty(xs).map((i) => i.id)).toEqual(["b"]);
+  });
+  it("turns an idea into an inbox task, first line as the title", () => {
+    const t = ideaToTask({ ...newIdea("Ask about the grant\nDeadline is in March", "/projects", "Projects", now), id: "x" }, now);
+    expect(t).toMatchObject({ id: "t-x", title: "Ask about the grant", status: "inbox", kind: "idea" });
+    expect(t.notes).toBe("Deadline is in March\n\nFrom an idea on Projects, 2026-12-07.");
   });
 });

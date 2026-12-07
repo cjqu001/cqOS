@@ -95,6 +95,20 @@ export interface Task {
   source: Source;
 }
 
+/** A quick idea from the Ideas panel; it remembers the page it was written on. */
+export interface Idea {
+  id: string;
+  text: string;
+  createdAt: string;
+  updatedAt?: string;
+  /** Route path it was written on, e.g. "/projects/p1". */
+  page: string;
+  /** That page's name when it was written, e.g. "Projects". */
+  pageTitle?: string;
+  /** Set when the idea was turned into a task. */
+  taskId?: string;
+}
+
 /** "archived" hides a project everywhere; it can be restored to its previous status. */
 export type ProjectStatus = "active" | "on-hold" | "someday" | "completed" | "archived";
 

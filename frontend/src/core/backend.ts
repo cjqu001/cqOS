@@ -27,10 +27,10 @@ function setStatus(s: BackendStatus) {
   listeners.forEach((l) => l(s));
 }
 
-const SYNCED: Key[] = ["apps", "categories", "tasks", "projects", "projectGroups", "habits", "settings", "notes", "manuscripts"];
+const SYNCED: Key[] = ["apps", "categories", "tasks", "projects", "projectGroups", "ideas", "habits", "settings", "notes", "manuscripts"];
 
 /** Groups were browser-only before they synced, so merge them by id instead of letting the server copy replace them. */
-export function mergeGroups(local: ProjectGroup[], remote: ProjectGroup[]): ProjectGroup[] {
+export function mergeGroups<T extends { id: string } = ProjectGroup>(local: T[], remote: T[]): T[] {
   const byId = new Map(local.map((g) => [g.id, g]));
   remote.forEach((g) => byId.set(g.id, g));
   return [...byId.values()];
@@ -52,10 +52,11 @@ export async function connectBackend(): Promise<BackendStatus> {
     const stateRes = await fetch(`${apiBase()}/api/state`);
     const remote = (await stateRes.json()) as Record<string, unknown>;
     for (const k of SYNCED) {
-      if (k === "projectGroups" && Array.isArray(remote[k])) {
-        const remoteGroups = remote[k] as ProjectGroup[];
-        const merged = mergeGroups(store.get("projectGroups"), remoteGroups);
-        store.hydrate(k, merged);
+      // Groups and ideas made while offline are merged in by id, not overwritten.
+      if ((k === "projectGroups" || k === "ideas") && Array.isArray(remote[k])) {
+        const remoteGroups = remote[k] as { id: string }[];
+        const merged = mergeGroups(store.get(k) as { id: string }[], remoteGroups);
+        store.hydrate(k, merged as never);
         if (merged.length !== remoteGroups.length) await saveRemote(k, merged);
       } else if (remote[k] !== undefined && remote[k] !== null) store.hydrate(k, remote[k] as never);
       else await saveRemote(k, store.get(k));

@@ -51,6 +51,7 @@ Actions:
 | “add task …”, “add a task to …”, “capture …”, “new idea …”, “remind me to …”, “note that …” | Captures to the GTD inbox |
 | “open monthly motivation”, “monthly reading” | Opens your monthly reading (set in Settings → General) and marks it read for this month. |
 | “edit sidebar”, “customize the sidebar” | Opens the sidebar's edit mode: pin, hide and reorder pages, or restore defaults. |
+| “ideas”, “new idea” · “idea: …”, “new idea about …” | Opens the Ideas panel, or saves the idea straight away, tagged with the page you're on. (“add a task …” still goes to the GTD inbox.) |
 | “log pushups 10”, “log 5 pullups”, “mark multivitamins done”, “I did twenty glute squeezes yesterday”, “mark sprints missed”, “clear pushups” | Logs, marks missed or clears a day in your Habit Tracker: today by default, or “yesterday”, “the day before yesterday”, “3 days ago”, “on Monday” (up to 6 days back). Names match loosely (plurals, abbreviations like “glute sqz”). Counted habits need a number; checkbox habits don’t. Needs the backend + tracker URL. |
 | “log 10 more pushups”, “I did another 5 pullups” | Adds to the day’s total instead of replacing it (counted habits only). |
 | “search for …”, “find …”, “look up …” | Universal search |
@@ -61,7 +62,7 @@ Actions:
 Natural variations are handled: wake words (“hey CQ”), politeness (“could you please”), punctuation from Whisper (“Go back!”), split words (“jelly fin”) and small mis-hearings (“zotaro”).
 
 ## Keyboard equivalents
-`Ctrl K` palette · `Alt M` voice · `Alt N` capture · `/` search · `g` then `h` Today, `l` Launcher, `i` Inbox, `t` Tasks, `p` Projects, `c` Calendar, `e` Email, `k` Knowledge, `r` Research, `f` Files, `m` Media, `w` Review, `s` Settings, `v` Voice.
+`Ctrl K` palette · `Alt M` voice · `Alt N` capture · `Alt I` ideas · `/` search · `g` then `h` Today, `l` Launcher, `i` Inbox, `t` Tasks, `p` Projects, `c` Calendar, `e` Email, `k` Knowledge, `r` Research, `f` Files, `m` Media, `w` Review, `s` Settings, `v` Voice.
 
 ## Verification (Phase 1)
 - **Unit tests:** all 30 handoff/variation utterances route correctly (`frontend/src/__tests__/commands.test.ts`).

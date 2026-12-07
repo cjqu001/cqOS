@@ -1,7 +1,8 @@
 // OS context: wires the command registry to navigation, toasts, voice and capture.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { buildCommands, interpret, type Command, type CommandContext } from "./commands";
+import { ROUTES, buildCommands, interpret, type Command, type CommandContext } from "./commands";
+import { newIdea, pageTitle } from "./ideas";
 import { uid } from "./dates";
 import { store, useCollection, useSettings } from "./store";
 import type { AppEntry, Task } from "./types";
@@ -36,6 +37,8 @@ interface OS {
   closePalette: () => void;
   captureOpen: boolean;
   setCaptureOpen: (v: boolean) => void;
+  ideasOpen: boolean;
+  setIdeasOpen: (v: boolean | ((v: boolean) => boolean)) => void;
   capture: (title: string, kind?: Task["kind"]) => void;
   openApp: (app: AppEntry) => string;
   voice: { state: VoiceState; trace: VoiceTrace | null; engine: EngineInfo; engines: EngineInfo[]; error?: string };
@@ -60,6 +63,7 @@ export function OSProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [palette, setPalette] = useState({ open: false, query: "" });
   const [captureOpen, setCaptureOpen] = useState(false);
+  const [ideasOpen, setIdeasOpen] = useState(false);
   const [voiceState, setVoiceState] = useState<VoiceState>("idle");
   const [trace, setTrace] = useState<VoiceTrace | null>(null);
   const [voiceError, setVoiceError] = useState<string>();
@@ -115,6 +119,12 @@ export function OSProvider({ children }: { children: ReactNode }) {
       return on ? "Minimal projects view on" : "Full projects view on";
     },
     openMonthlyReading,
+    openIdeas: () => setIdeasOpen(true),
+    addIdea: (text: string) => {
+      const path = window.location.hash.replace(/^#/, "").split("?")[0] || "/";
+      store.set("ideas", (xs) => [newIdea(text.trim(), path, pageTitle(path, ROUTES)), ...xs]);
+      return `Idea saved: “${text.trim()}”`;
+    },
     logHabit: (arg: string) => {
       const habits = liveHabits();
       if (!habits.length) return "Habit logging needs your Habit Tracker connected (backend running + URL in the launcher)";
@@ -171,6 +181,7 @@ export function OSProvider({ children }: { children: ReactNode }) {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setPalette((p) => ({ open: !p.open, query: "" })); return; }
       if (e.altKey && e.key.toLowerCase() === "m") { e.preventDefault(); void toggleVoice(); return; }
       if (e.altKey && e.key.toLowerCase() === "n") { e.preventDefault(); setCaptureOpen(true); return; }
+      if (e.altKey && e.key.toLowerCase() === "i") { e.preventDefault(); setIdeasOpen((v) => !v); return; }
       if (e.key === "Escape" && listening.current) { listening.current.cancel(); listening.current = null; setVoiceState("idle"); return; }
       if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === "/") { e.preventDefault(); setPalette({ open: true, query: "" }); return; }
@@ -193,6 +204,7 @@ export function OSProvider({ children }: { children: ReactNode }) {
     openPalette: (query = "") => setPalette({ open: true, query }),
     closePalette: () => setPalette({ open: false, query: "" }),
     captureOpen, setCaptureOpen, capture, openApp,
+    ideasOpen, setIdeasOpen,
     voice: { state: voiceState, trace, engine, engines: engineList, error: voiceError },
     toggleVoice: () => void toggleVoice(),
     clearTrace: () => setTrace(null),

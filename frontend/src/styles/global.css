@@ -646,3 +646,25 @@ kbd {
 }
 .monthly-reading .grow { min-width: 200px; color: var(--text); }
 .shell:has(.sidebar.editing) { grid-template-columns: 300px 1fr; }
+
+/* Ideas side panel */
+.ideas-panel {
+  position: fixed; top: var(--topbar-h); right: 0; bottom: 0; width: min(400px, 100vw); z-index: 45;
+  background: var(--surface); border-left: 1px solid var(--border); box-shadow: var(--shadow-pop);
+  display: flex; flex-direction: column; min-height: 0;
+}
+.ideas-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+.ideas-head h2 { font-size: 14px; margin: 0; }
+.ideas-status { margin-left: auto; }
+.ideas-editor { padding: 12px; display: flex; flex-direction: column; gap: 6px; border-bottom: 1px solid var(--border); }
+.ideas-editor .textarea { width: 100%; font-size: 14px; min-height: 110px; }
+.ideas-list-head { padding: 10px 12px 4px; }
+.ideas-list-head .input { width: 100%; }
+.ideas-list { list-style: none; margin: 0; padding: 4px 6px 12px; overflow-y: auto; flex: 1; }
+.ideas-list li { display: flex; align-items: flex-start; gap: 6px; border-radius: 6px; padding: 2px; }
+.ideas-list li:hover, .ideas-list li.active { background: var(--surface-hover); }
+.ideas-item { flex: 1; min-width: 0; text-align: left; background: none; border: 0; padding: 6px; cursor: pointer; color: var(--text); display: flex; flex-direction: column; gap: 2px; font: inherit; }
+.ideas-text { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-wrap; }
+.ideas-actions { display: flex; align-items: center; gap: 2px; padding-top: 4px; flex-shrink: 0; }
+.ideas-empty { padding: 10px 8px; }
+.btn.on { color: var(--accent-text); background: var(--accent-soft); border-color: transparent; }

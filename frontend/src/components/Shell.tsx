@@ -9,6 +9,7 @@ import { useCollection, useSettings } from "../core/store";
 import { useBackend } from "../core/backend";
 import { timeLabel } from "../core/dates";
 import { searchAll } from "../core/search";
+import { IdeasPanel } from "./IdeasPanel";
 
 export function Shell({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useSettings();
@@ -43,6 +44,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <MobileTabbar />
       <CommandPalette />
       <QuickCapture />
+      <IdeasPanel />
       <VoiceHud />
       <Toasts />
     </div>
@@ -195,6 +197,7 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
         <Link to="/launcher" className="dock-item" title="All applications" aria-label="All applications"><Icon name="LayoutGrid" size={17} /></Link>
       </nav>
       <div className="spacer" />
+      <button className={`btn btn-sm ${os.ideasOpen ? "on" : ""}`} onClick={() => os.setIdeasOpen((v) => !v)} aria-pressed={os.ideasOpen} title="Ideas (Alt+I)"><Icon name="Lightbulb" size={14} /><span className="nav-label">Ideas</span></button>
       <button className="btn btn-sm hide-mobile" onClick={() => os.setCaptureOpen(true)} title="Quick capture (Alt+N)"><Icon name="Plus" size={14} /><span className="nav-label">Capture</span></button>
       <button
         className={`mic-btn ${v.state}`}

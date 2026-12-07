@@ -5,7 +5,7 @@ import { useSyncExternalStore } from "react";
 import { DEFAULT_APPS, DEFAULT_CATEGORIES } from "../data/apps";
 import * as seed from "../data/seed";
 import type {
-  AppEntry, BlogPost, CalendarEvent, Category, Collaborator, Email, FileItem, Habit, Manuscript, Note, Project, ProjectGroup,
+  AppEntry, BlogPost, CalendarEvent, Category, Collaborator, Email, FileItem, Habit, Idea, Manuscript, Note, Project, ProjectGroup,
   Reference, Repo, Settings, Task, VoiceLogEntry,
 } from "./types";
 
@@ -16,6 +16,7 @@ export interface Collections {
   tasks: Task[];
   projects: Project[];
   projectGroups: ProjectGroup[];
+  ideas: Idea[];
   collaborators: Collaborator[];
   events: CalendarEvent[];
   emails: Email[];
@@ -51,6 +52,7 @@ const seeds: { [K in Key]: () => Collections[K] } = {
   tasks: seed.seedTasks,
   projects: seed.seedProjects,
   projectGroups: () => [],
+  ideas: () => [],
   collaborators: seed.seedCollaborators,
   events: seed.seedEvents,
   emails: seed.seedEmails,

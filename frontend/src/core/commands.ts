@@ -16,6 +16,10 @@ export interface CommandContext {
   logHabit?: (arg: string) => string;
   /** Turn the minimal Projects page on/off; returns the result text. */
   toggleProjectsMinimal?: () => string;
+  /** Open the Ideas panel. */
+  openIdeas?: () => void;
+  /** Save an idea straight away (voice), tagged with the current page. */
+  addIdea?: (text: string) => string;
   /** Open the monthly reading (e.g. Monthly Motivation); null when none is set. */
   openMonthlyReading?: () => string | null;
 }
@@ -220,10 +224,21 @@ export function buildCommands(apps: AppEntry[]): Command[] {
         return ctx.logHabit(arg);
       },
     },
+    // Before capture, so "idea …" goes to Ideas rather than the GTD inbox.
+    {
+      id: "act:ideas", title: "Ideas (write one down)", group: "Actions", icon: "Lightbulb",
+      phrases: ["ideas", "my ideas", "open ideas", "idea panel", "new idea", "write an idea", "jot an idea", "idea box"],
+      patterns: [/^(?:new |add an? |save an? |note an? |jot down an? |write down an? )?idea(?: that| about)?[:,]? (?<arg>.+)$/],
+      run: (ctx, arg) => {
+        if (arg && ctx.addIdea) return ctx.addIdea(arg);
+        ctx.openIdeas?.();
+        return "Opened Ideas";
+      },
+    },
     {
       id: "act:capture", title: "Quick capture to GTD inbox", group: "Actions", icon: "Plus", phrases: ["quick capture", "capture"],
       patterns: [
-        /^(?:add|capture|create|new|make)(?: a| an)?(?: new)?(?: task| note| todo| to do| reminder| thought| idea)?(?: to(?: my)? inbox)?(?: to| that| saying| called|:)? (?<arg>.+)$/,
+        /^(?!(?:add|create|new|make)(?: a| an)?(?: new)? idea$)(?:add|capture|create|new|make)(?: a| an)?(?: new)?(?: task| note| todo| to do| reminder| thought| idea)?(?: to(?: my)? inbox)?(?: to| that| saying| called|:)? (?<arg>.+)$/,
         /^(?:remind me|reminder) (?:to )?(?<arg>.+)$/,
         /^(?:note|jot down|write down) (?:that )?(?<arg>.+)$/,
       ],
