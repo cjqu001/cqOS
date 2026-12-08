@@ -30,6 +30,7 @@ CQ OS is one calm command center for a busy clinical, academic and personal life
 | 📁 **Projects as containers** | Tasks, emails, Zotero references, manuscripts, files and repos referenced from one project dashboard. |
 | 👥 **Collaboration by project** | Co-authors see only the projects they’re invited to — never your personal dashboard. |
 | 🧩 **Modular** | Modular monolith with an application registry, a command registry and integration adapters. |
+| 🗺️ **Infrastructure map** | Networks, machines, self-hosted services and where each project runs, on one page (`/infra`). |
 
 ## Dashboard priorities
 

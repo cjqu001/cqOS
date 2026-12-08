@@ -107,6 +107,7 @@ export const ECOSYSTEM: EcoBranch[] = [
   { id: "infra", name: "Shared Infrastructure", icon: "Server", to: "/architecture", nodes: [
     { name: "App registry", lc: "phase1", desc: "Launcher data; drives voice commands.", to: "/launcher" },
     { name: "Command registry", lc: "phase1", desc: "One action layer for UI, keys, voice, agents.", to: "/voice" },
+    { name: "Infrastructure map", lc: "phase1", desc: "Networks, machines, self-hosted services and where each project runs.", to: "/infra" },
     { name: "FastAPI backend", lc: "phase1", desc: "State API, health checks, transcription." },
     { name: "SQLite → PostgreSQL", lc: "infrastructure", desc: "SQLite now; Postgres + pgvector later." },
     { name: "Integration adapters", lc: "phase1", desc: "Replaceable mock/live connectors.", to: "/settings?tab=integrations" },

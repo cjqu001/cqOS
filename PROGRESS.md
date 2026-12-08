@@ -1,5 +1,19 @@
 # Progress log
 
+## 2026-12-07 — Infrastructure page
+
+### Built
+- `/infra`: Topology, By project, Inventory and Edit views over one `infra` document (`core/infra.ts` types + pure helpers, `data/infrastructure.ts` synthetic seed). Synced to the backend like other user collections.
+- Commands: route phrases ("infrastructure", "my servers", "my networks", "homelab"…), "where do my projects run", "edit my infrastructure". Ecosystem map node under Shared Infrastructure.
+
+### Decisions and limits
+- Editing is JSON for now (validated); a form editor can come later.
+- Live status only for a real inventory (mock off) with the backend running, and only for services that have an http(s) URL; otherwise the manual `status` shows.
+- Screenshots and the design book not regenerated (capture entry `27-infrastructure` added).
+
+### Tests
+- Frontend 190/190 (10 new: 9 logic + 1 page), tsc and ESLint clean. Checked all four views in the browser.
+
 ## 2026-12-07 — Residency schedule (New Innovations)
 
 ### Built

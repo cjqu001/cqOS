@@ -58,3 +58,25 @@ describe("app shell", () => {
     expect(store.get("tasks").some((t) => t.title === "buy printer toner" && t.status === "inbox")).toBe(true);
   });
 });
+
+describe("infrastructure page", () => {
+  it("shows the example as mock, rejects a broken inventory and saves a valid one", () => {
+    renderAt("/infra");
+    expect(screen.getByText("Mock")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Jellyfin/ }));
+    expect(screen.getAllByText(/8096/).length).toBeGreaterThan(0);
+
+    fireEvent.click(within(screen.getByRole("group", { name: "View" })).getByRole("button", { name: /Edit/ }));
+    const box = screen.getByRole("textbox", { name: /inventory JSON/ });
+    fireEvent.change(box, { target: { value: JSON.stringify({ networks: [], hosts: [{ id: "h", name: "H", networks: ["x"] }], services: [], projects: [] }) } });
+    fireEvent.click(screen.getByRole("button", { name: /Save inventory/ }));
+    expect(screen.getByRole("alert").textContent).toContain('network "x"');
+    expect(store.get("infra").mock).toBe(true);
+
+    fireEvent.change(box, { target: { value: JSON.stringify({ networks: [{ id: "lan", name: "Home", kind: "lan" }], hosts: [{ id: "h", name: "Box", kind: "server", networks: ["lan"] }], services: [{ id: "s", name: "Grafana", host: "h", kind: "self-hosted", port: 3000 }], projects: [] }) } });
+    fireEvent.click(screen.getByRole("button", { name: /Save inventory/ }));
+    expect(store.get("infra").mock).toBe(false);
+    expect(screen.queryByText("Mock")).toBeNull();
+    expect(screen.getByRole("button", { name: /Grafana/ })).toBeTruthy();
+  });
+});

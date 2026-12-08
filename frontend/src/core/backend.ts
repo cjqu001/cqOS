@@ -27,7 +27,7 @@ function setStatus(s: BackendStatus) {
   listeners.forEach((l) => l(s));
 }
 
-const SYNCED: Key[] = ["apps", "categories", "tasks", "projects", "projectGroups", "ideas", "habits", "settings", "notes", "manuscripts"];
+const SYNCED: Key[] = ["apps", "categories", "tasks", "projects", "projectGroups", "ideas", "habits", "settings", "notes", "manuscripts", "infra"];
 
 /** Groups were browser-only before they synced, so merge them by id instead of letting the server copy replace them. */
 export function mergeGroups<T extends { id: string } = ProjectGroup>(local: T[], remote: T[]): T[] {

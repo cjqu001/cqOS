@@ -20,6 +20,7 @@ import { Media, GitHub, Blog } from "./apps/media/Media";
 import VoicePage from "./apps/system/Voice";
 import EcosystemMap from "./apps/system/EcosystemMap";
 import Architecture from "./apps/system/Architecture";
+import Infrastructure from "./apps/system/Infrastructure";
 import Roadmap from "./apps/system/Roadmap";
 import SettingsPage from "./apps/system/Settings";
 import NotFound from "./apps/system/NotFound";
@@ -52,6 +53,7 @@ export default function App() {
           <Route path="/voice" element={<VoicePage />} />
           <Route path="/map" element={<EcosystemMap />} />
           <Route path="/architecture" element={<Architecture />} />
+          <Route path="/infra" element={<Infrastructure />} />
           <Route path="/roadmap" element={<Roadmap />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="*" element={<NotFound />} />

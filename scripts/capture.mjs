@@ -51,7 +51,7 @@ const DESKTOP = [
   ["13-research-hub", "/research"], ["14-zotero", "/zotero"], ["15-files", "/files?area=suggestions"], ["16-email", "/email"],
   ["17-calendar", "/calendar"], ["18-knowledge", "/knowledge"], ["19-voice", "/voice"], ["20-ecosystem-map", "/map"],
   ["21-architecture", "/architecture"], ["22-roadmap", "/roadmap"], ["23-settings", "/settings?tab=integrations"], ["24-media", "/media"],
-  ["25-habits", "/habits"],
+  ["25-habits", "/habits"], ["27-infrastructure", "/infra"],
 ];
 const MOBILE = [["m01-dashboard", "/"], ["m02-launcher", "/launcher"], ["m03-voice", "/voice"], ["m04-inbox", "/inbox"], ["m05-project", "/projects/p1"]];
 const DIAGRAMS = [

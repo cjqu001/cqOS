@@ -4,6 +4,8 @@
 import { useSyncExternalStore } from "react";
 import { DEFAULT_APPS, DEFAULT_CATEGORIES } from "../data/apps";
 import * as seed from "../data/seed";
+import { SEED_INFRA } from "../data/infrastructure";
+import type { Infra } from "./infra";
 import type {
   AppEntry, BlogPost, CalendarEvent, Category, Collaborator, Email, FileItem, Habit, Idea, Manuscript, Note, Project, ProjectGroup,
   Reference, Repo, Settings, Task, VoiceLogEntry,
@@ -28,6 +30,7 @@ export interface Collections {
   posts: BlogPost[];
   settings: Settings;
   voiceLog: VoiceLogEntry[];
+  infra: Infra;
   recent: string[]; // recently visited routes
 }
 
@@ -64,6 +67,7 @@ const seeds: { [K in Key]: () => Collections[K] } = {
   posts: seed.seedPosts,
   settings: () => ({ ...DEFAULT_SETTINGS }),
   voiceLog: () => [],
+  infra: () => structuredClone(SEED_INFRA),
   recent: () => [],
 };
 

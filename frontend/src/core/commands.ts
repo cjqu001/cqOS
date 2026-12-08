@@ -185,6 +185,7 @@ export const ROUTES: RouteDef[] = [
   { path: "/github", title: "GitHub", icon: "Github", section: "Apps & media", phrases: ["github activity", "repositories", "repos", "code projects"] },
   { path: "/blog", title: "Blog & Website", icon: "Newspaper", section: "Apps & media", phrases: ["blog", "my blog", "blog drafts", "publishing", "posts"] },
   { path: "/map", title: "Ecosystem Map", icon: "Network", section: "System", phrases: ["ecosystem map", "ecosystem", "mind map", "map", "system map"] },
+  { path: "/infra", title: "Infrastructure", icon: "Server", section: "System", phrases: ["infrastructure", "my infrastructure", "my servers", "servers", "network map", "my networks", "networks", "homelab", "home lab", "self hosted things", "self hosted services", "where things run"] },
   { path: "/architecture", title: "Architecture", icon: "Boxes", section: "System", phrases: ["architecture", "system architecture", "architecture diagram", "diagrams"] },
   { path: "/roadmap", title: "Roadmap", icon: "Milestone", section: "System", phrases: ["roadmap", "development roadmap", "checklist", "development checklist"] },
   { path: "/settings", title: "Settings", icon: "Settings", section: "System", shortcut: "g s", phrases: ["settings", "preferences", "configuration", "options"] },
@@ -294,6 +295,16 @@ export function buildCommands(apps: AppEntry[]): Command[] {
       id: "act:residency-schedule", title: "Show residency schedule", group: "Actions", icon: "Stethoscope",
       phrases: ["residency schedule", "show my residency schedule", "rotation schedule", "my rotations", "new innovations", "my shifts"],
       run: (ctx) => { ctx.navigate("/calendar?view=residency"); return "Opened residency schedule"; },
+    },
+    {
+      id: "act:infra-projects", title: "Where do my projects run?", group: "Actions", icon: "Server",
+      phrases: ["where do my projects run", "where are my projects running", "where are my projects deployed", "project hosting", "where is everything running"],
+      run: (ctx) => { ctx.navigate("/infra?view=projects"); return "Showing where each project runs"; },
+    },
+    {
+      id: "act:infra-edit", title: "Edit my infrastructure inventory", group: "Actions", icon: "Pencil",
+      phrases: ["edit infrastructure", "edit my infrastructure", "edit my servers", "add a server", "update my inventory"],
+      run: (ctx) => { ctx.navigate("/infra?view=edit"); return "Editing your infrastructure inventory"; },
     },
     {
       id: "act:daily-review", title: "Start daily review", group: "Actions", icon: "Sun",
