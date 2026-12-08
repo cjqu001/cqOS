@@ -23,6 +23,7 @@ export interface AdapterInfo {
 
 export const ADAPTERS: AdapterInfo[] = [
   { id: "habits", name: "Habit Tracker", icon: "CheckCircle2", mode: "live", phase: 2, live: "REST adapter via the CQ OS backend: reads /api/year, logs through /api/day (dashboard clicks + voice). Public demo stays mock." },
+  { id: "new-innovations", name: "New Innovations (residency schedule)", icon: "Stethoscope", mode: "live", phase: 2, live: "Backend reads the iCalendar feed (address kept server-side only) and archives every week it sees, labelled by source, so weeks that leave the feed stay visible." },
   { id: "finance", name: "Financial Dashboard", icon: "Wallet", mode: "link", phase: 2, live: "Link only by design; optional read-only summary endpoint." },
   { id: "google-calendar", name: "Google Calendar", icon: "CalendarDays", mode: "mock", phase: 2, live: "Google Calendar API (OAuth, your own client ID) or CalDAV/Radicale." },
   { id: "gmail", name: "Gmail", icon: "Inbox", mode: "mock", phase: 2, live: "Gmail API (OAuth) — read, label, archive; IMAP as fallback." },

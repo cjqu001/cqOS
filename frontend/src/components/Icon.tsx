@@ -8,7 +8,7 @@ import {
   MessageCircle, MessageSquare, Mic, MicOff, Microscope, Milestone, Minimize2, Monitor, Moon, MoreHorizontal, Music, Network,
   Newspaper, NotebookPen, Package, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Pencil, PenLine,
   PiggyBank, Pin, PinOff, Play, Plus, Podcast, Radio, RefreshCw, RotateCcw, Search, Send, Server, Settings, Share2,
-  Shield, Smartphone, Sparkles, Star, StarOff, Sun, Sunrise, Tablet, Tag, Target, Terminal, Trash2, TrendingUp, Tv,
+  Shield, Smartphone, Sparkles, Star, StarOff, Stethoscope, Sun, Sunrise, Tablet, Tag, Target, Terminal, Trash2, TrendingUp, Tv,
   Upload, User, Users, Volume2, Wallet, Wind, Wrench, X, Zap,
   type LucideIcon,
 } from "lucide-react";
@@ -23,7 +23,7 @@ export const ICONS: Record<string, LucideIcon> = {
   MessageCircle, MessageSquare, Mic, MicOff, Microscope, Milestone, Minimize2, Monitor, Moon, MoreHorizontal, Music, Network,
   Newspaper, NotebookPen, Package, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Pencil, PenLine,
   PiggyBank, Pin, PinOff, Play, Plus, Podcast, Radio, RefreshCw, RotateCcw, Search, Send, Server, Settings, Share2,
-  Shield, Smartphone, Sparkles, Star, StarOff, Sun, Sunrise, Tablet, Tag, Target, Terminal, Trash2, TrendingUp, Tv,
+  Shield, Smartphone, Sparkles, Star, StarOff, Stethoscope, Sun, Sunrise, Tablet, Tag, Target, Terminal, Trash2, TrendingUp, Tv,
   Upload, User, Users, Volume2, Wallet, Wind, Wrench, X, Zap,
 };
 

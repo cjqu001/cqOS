@@ -6,6 +6,7 @@ A deliberately small FastAPI service (modular monolith):
 * ``/api/state[/{key}]``     – JSON document store for CQ OS collections (SQLite)
 * ``/api/health/app``        – availability check for launcher apps (service indicators)
 * ``/api/integrations/habits`` – the user's Habit Tracker (read; POST ``/day`` to log one day)
+* ``/api/calendar/residency`` – residency schedule from New Innovations (iCal), archived with sources
 * ``/api/reading[/{name}]``  – private reading files (e.g. the monthly motivation PDF) kept in backend/data/reading
 * ``/api/voice/transcribe``  – local speech recognition with faster-whisper
 * ``/``                      – serves the built frontend (frontend/dist) when present
@@ -29,7 +30,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import habits, storage, voice
+from . import habits, residency, storage, voice
 
 VERSION = "0.1.0"
 ROOT = Path(__file__).resolve().parents[2]
@@ -162,6 +163,55 @@ async def habits_set_day(request: Request):
         return {"ok": True, **(await habits.set_day(base, payload))}
     except (httpx.HTTPError, ValueError) as exc:
         return JSONResponse({"ok": False, "error": f"Habit Tracker didn’t accept it ({type(exc).__name__})"}, status_code=502)
+
+
+@app.get("/api/calendar/residency")
+async def residency_get(refresh: bool = False) -> dict:
+    """The archived residency schedule; re-reads the New Innovations feed when it is over an hour old."""
+    return await residency.sync(force=refresh)
+
+
+@app.put("/api/calendar/residency/feed")
+async def residency_set_feed(request: Request) -> dict:
+    """Save the New Innovations iCalendar address (kept server-side only) and read it once."""
+    try:
+        body = await request.json()
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, "invalid JSON") from exc
+    url = str((body or {}).get("url", "")).strip() if isinstance(body, dict) else ""
+    if not residency.valid_feed(url):
+        raise HTTPException(400, "Use the New Innovations iCalendar link (https://www.new-innov.com/ical/…ics)")
+    residency.set_feed(url)
+    return await residency.sync(force=True)
+
+
+@app.delete("/api/calendar/residency/feed")
+def residency_forget_feed() -> dict:
+    """Forget the feed address. The archive is kept."""
+    residency.set_feed(None)
+    return residency.public_state()
+
+
+@app.post("/api/calendar/residency/import")
+async def residency_import(request: Request) -> dict:
+    """Add earlier weeks from another copy of the schedule.
+
+    Body: {source, events: [{uid,title,start,end,location?,ref?,hours?}], supersedes?: [older source labels]}.
+    """
+    try:
+        body = await request.json()
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, "invalid JSON") from exc
+    if not isinstance(body, dict) or not isinstance(body.get("events"), list) or not str(body.get("source", "")).strip():
+        raise HTTPException(400, "expected {source, events: [...]}")
+    source = str(body["source"]).strip()[:120]
+    if source == residency.FEED_SOURCE:
+        raise HTTPException(400, "imported events need their own source label")
+    supersedes = body.get("supersedes") or []
+    if not isinstance(supersedes, list):
+        raise HTTPException(400, "supersedes must be a list of source labels")
+    return residency.import_events([e for e in body["events"] if isinstance(e, dict)], source,
+                                   [str(s) for s in supersedes])
 
 
 @app.get("/api/reading")

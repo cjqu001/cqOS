@@ -32,7 +32,7 @@ export default defineConfig(({ mode }) => ({
   },
   server: {
     port: 5173,
-    proxy: { "/api": "http://127.0.0.1:8000" },
+    proxy: { "/api": process.env.CQOS_API ?? "http://127.0.0.1:8000" },
   },
   test: {
     environment: "jsdom",

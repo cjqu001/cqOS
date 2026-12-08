@@ -169,3 +169,100 @@ def test_reading_lists_and_serves_only_files_in_its_folder(client, monkeypatch, 
 def test_reading_without_folder_is_empty(client, monkeypatch, tmp_path):
     monkeypatch.setenv("CQOS_READING", str(tmp_path / "nope"))
     assert client.get("/api/reading").json() == {"files": []}
+
+
+# --- Residency schedule (New Innovations iCal) ---------------------------------
+
+NI_ICS = (
+    "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nX-WR-CALNAME:NI Schedule\r\n"
+    "BEGIN:VEVENT\r\nUID:block@new-innov.com\r\nSUMMARY:Inpatient Medicine\r\n"
+    "DTSTART;VALUE=DATE:20261116\r\nDTEND;VALUE=DATE:20261214\r\nEND:VEVENT\r\n"
+    "BEGIN:VEVENT\r\nUID:r1@new-innov.com\r\nSUMMARY:Rounds\r\nDTSTART:20261130T130000Z\r\n"
+    "DTEND:20261130T220000Z\r\nLOCATION:Tallahassee Memorial\r\n  Hospital\r\nEND:VEVENT\r\n"
+    "END:VCALENDAR\r\n"
+)
+
+
+def test_residency_parse_ics_handles_dates_utc_and_folding():
+    from backend.app import residency
+
+    ev = residency.parse_ics(NI_ICS)
+    assert [e["uid"] for e in ev] == ["block@new-innov.com", "r1@new-innov.com"]
+    assert ev[0]["allDay"] is True and ev[0]["start"] == "2026-11-16" and ev[0]["end"] == "2026-12-14"
+    assert ev[1]["start"] == "2026-11-30T13:00:00Z" and ev[1]["location"] == "Tallahassee Memorial Hospital"
+
+
+def test_residency_merge_keeps_history_and_drops_cancellations():
+    from datetime import datetime, timezone
+
+    from backend.app import residency
+
+    now = datetime(2026, 12, 7, tzinfo=timezone.utc)
+    old = {"uid": "old", "title": "Peds Rounds", "start": "2026-11-20T12:00:00Z", "end": "2026-11-20T17:00:00Z", "source": "New Innovations"}
+    gone = {"uid": "gone", "title": "Clinic", "start": "2026-12-20T12:00:00Z", "end": "2026-12-20T17:00:00Z", "source": "New Innovations"}
+    other = {"uid": "g1", "title": "OB Inpatient", "start": "2026-09-21T11:00:00Z", "end": "2026-09-21T23:30:00Z", "source": "Google"}
+    fetched = residency.parse_ics(NI_ICS)
+    out = residency.merge_feed([old, gone, other], fetched, now)
+    uids = [e["uid"] for e in out]
+    assert "old" in uids  # fell out of the feed's window: kept as history
+    assert "gone" not in uids  # still inside the window but no longer published: cancelled
+    assert "g1" in uids and uids[0] == "g1"  # other sources untouched, sorted by start
+    assert all(e["source"] == "New Innovations" for e in out if e["uid"].endswith("@new-innov.com"))
+
+
+def test_residency_import_only_fills_before_feed_and_skips_duplicates():
+    from backend.app import residency
+
+    archive = [{"uid": "r1", "title": "Rounds", "start": "2026-11-30T13:00:00Z", "end": "2026-11-30T22:00:00Z", "allDay": False, "source": "New Innovations"},
+               {"uid": "b", "title": "Inpatient Medicine", "start": "2026-11-16", "end": "2026-12-14", "allDay": True, "source": "New Innovations"}]
+    items = [
+        {"uid": "g-ob", "title": "OB Inpatient", "start": "2026-09-21T07:00:00-04:00", "end": "2026-09-21T19:30:00-04:00", "ref": "https://www.google.com/calendar/event?eid=x"},
+        {"uid": "g-late", "title": "Rounds", "start": "2026-12-01T07:00:00-05:00", "end": "2026-12-01T11:00:00-05:00"},
+        {"uid": "g-dup", "title": "Inpatient Medicine", "start": "2026-11-16", "end": "2026-12-14"},
+    ]
+    out, added = residency.merge_import(archive, items, "Google Calendar")
+    assert added == 1
+    ob = next(e for e in out if e["uid"] == "g-ob")
+    assert ob["source"] == "Google Calendar" and ob["ref"].startswith("https://www.google.com/")
+
+
+def test_residency_hours_log_supersedes_an_older_copy_only_on_its_days():
+    from backend.app import residency
+
+    feed = {"uid": "r1", "title": "Rounds", "start": "2026-11-30T13:00:00Z", "end": "2026-11-30T22:00:00Z", "allDay": False, "source": "New Innovations"}
+    planned = {"uid": "g1", "title": "FMC - PM", "start": "2026-10-12T13:30:00-04:00", "end": "2026-10-12T17:30:00-04:00", "allDay": False, "source": "Google copy"}
+    outside = {"uid": "g2", "title": "Clinic", "start": "2026-11-20T08:00:00-05:00", "end": "2026-11-20T12:00:00-05:00", "allDay": False, "source": "Google copy"}
+    items = [
+        {"uid": "h1", "title": "Paid Time Off", "start": "2026-10-12", "end": "2026-10-13", "hours": 24},
+        {"uid": "h2", "title": "Rounds", "start": "2026-10-14T07:00:00-04:00", "end": "2026-10-14T11:00:00-04:00", "hours": 4.0},
+        {"uid": "h3", "title": "Rounds", "start": "2026-11-30T08:00:00-05:00", "end": "2026-11-30T17:00:00-05:00", "hours": 9},
+    ]
+    out, added = residency.merge_import([feed, planned, outside], items, "NI hours", supersedes=["Google copy", "New Innovations"])
+    uids = {e["uid"] for e in out}
+    assert added == 2 and "h3" not in uids  # feed-covered dates stay with the feed
+    assert "g1" not in uids and "g2" in uids and "r1" in uids  # only the log's own days are replaced; the feed never is
+    assert next(e for e in out if e["uid"] == "h1")["hours"] == 24.0
+
+
+def test_residency_endpoints_never_return_the_feed_address(client, monkeypatch):
+    import httpx
+
+    from backend.app import residency
+
+    monkeypatch.delenv("CQOS_RESIDENCY_ICAL", raising=False)
+    assert client.get("/api/calendar/residency").json()["configured"] is False
+    assert client.put("/api/calendar/residency/feed", json={"url": "https://evil.example/x.ics"}).status_code == 400
+
+    real = httpx.AsyncClient
+    monkeypatch.setattr(residency.httpx, "AsyncClient",
+                        lambda **kw: real(transport=httpx.MockTransport(lambda req: httpx.Response(200, text=NI_ICS))))
+    secret = "https://www.new-innov.com/ical/school/secret-token-123.ics"
+    r = client.put("/api/calendar/residency/feed", json={"url": secret})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["configured"] is True and body["sources"] == {"New Innovations": 2}
+    assert "secret-token-123" not in r.text and "secret-token-123" not in client.get("/api/calendar/residency").text
+    assert client.post("/api/calendar/residency/import", json={"source": "New Innovations", "events": []}).status_code == 400
+    imp = client.post("/api/calendar/residency/import", json={"source": "Google Calendar", "events": [
+        {"uid": "g1", "title": "OB Inpatient", "start": "2026-09-21T07:00:00-04:00", "end": "2026-09-21T19:30:00-04:00"}]})
+    assert imp.json()["added"] == 1 and imp.json()["sources"]["Google Calendar"] == 1

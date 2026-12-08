@@ -493,3 +493,48 @@ describe("ideas", () => {
     expect(t.notes).toBe("Deadline is in March\n\nFrom an idea on Projects, 2026-12-07.");
   });
 });
+
+import { groupByMonth, lastDay, monthHours, scheduleGap, sourceShort, type ResidencyEvent } from "../apps/comms/Residency";
+import { buildCommands, interpret } from "../core/commands";
+
+describe("residency schedule", () => {
+  const ev = (o: Partial<ResidencyEvent>): ResidencyEvent => ({ uid: Math.random().toString(), title: "x", start: "", end: "", source: "New Innovations", ...o });
+  const block = ev({ title: "Obstetrics", start: "2026-09-21", end: "2026-10-19", allDay: true });
+  const shift = ev({ title: "OB Inpatient", start: "2026-09-21T11:00:00Z", end: "2026-09-21T23:30:00Z", source: "Google Calendar" });
+
+  it("treats all-day ends as exclusive", () => {
+    expect(lastDay(block)).toBe("2026-10-18");
+    expect(lastDay(ev({ start: "2026-10-22", end: "2026-10-22", allDay: true }))).toBe("2026-10-22");
+  });
+
+  it("shows the gap from the start of residency to the first known event", () => {
+    expect(scheduleGap([block, shift])).toEqual({ from: "2026-07-01", to: "2026-09-20" });
+    expect(scheduleGap([ev({ start: "2026-07-01", end: "2026-07-02", allDay: true })])).toBeNull();
+  });
+
+  it("lists every month from July, with blocks in each month they touch", () => {
+    const months = groupByMonth([block, shift]);
+    expect(months.map((m) => m.month)).toEqual(["2026-07", "2026-08", "2026-09", "2026-10"]);
+    expect(months[0].blocks).toHaveLength(0);
+    expect(months[2].blocks[0].title).toBe("Obstetrics");
+    expect(months[3].blocks[0].title).toBe("Obstetrics");
+    expect(months[2].days[0].events[0].source).toBe("Google Calendar");
+  });
+
+  it("labels the duty-hours log and totals its logged hours per month", () => {
+    const log = "New Innovations duty-hours log (export 7 Dec 2026)";
+    expect(sourceShort(log)).toBe("NI hours log");
+    expect(sourceShort("New Innovations")).toBe("NI");
+    expect(sourceShort("Google Calendar (copy made 28 Sep 2026)")).toBe("Google copy");
+    const nights = ev({ title: "Night Call", start: "2026-06-29T20:00:00-04:00", end: "2026-06-30T08:00:00-04:00", source: log, hours: 12 });
+    const pto = ev({ title: "Paid Time Off", start: "2026-07-27", end: "2026-07-28", allDay: true, source: log, hours: 24 });
+    const months = groupByMonth([nights, pto]);
+    expect(months.map((m) => m.month)).toEqual(["2026-06", "2026-07"]); // starts at the first event, even before July
+    expect(monthHours(months[1])).toBe(24);
+    expect(monthHours(groupByMonth([block, shift])[2])).toBeNull();
+  });
+
+  it("is reachable by voice", () => {
+    expect(interpret("show my residency schedule", buildCommands(DEFAULT_APPS))?.command.id).toBe("act:residency-schedule");
+  });
+});

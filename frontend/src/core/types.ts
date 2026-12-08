@@ -340,8 +340,8 @@ export interface Settings {
   projectLinksCollapsed?: boolean;
   /** Google Calendar's embed address (a reference; events stay in Google). */
   googleCalendarEmbed?: string;
-  /** Calendar page: show Google's embedded view or the CQ OS calendar. */
-  calendarSource?: "google" | "cqos";
+  /** Calendar page: the residency schedule (New Innovations) or Google's embedded calendar. */
+  calendarView?: "residency" | "google";
 }
 
 /** A user-named section on the Projects page; groups are stacked by `order`. */

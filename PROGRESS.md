@@ -1,5 +1,23 @@
 # Progress log
 
+## 2026-12-07 — Residency schedule (New Innovations)
+
+### Built
+- Calendar page: *Residency | Google*. Mock week view removed.
+- `backend/app/residency.py`: iCal parser, archive merge (keeps aged-out weeks, drops cancellations), source-labelled imports before feed coverage. Routes under `/api/calendar/residency`.
+- Feed connected on the owner's machine: 238 events from New Innovations (30 Nov 2026 – 31 May 2027).
+- Backfill: the owner's New Innovations duty-hours log (grid export, 7 Dec 2026): 7 rotation blocks and 190 shifts, 29 Jun – 29 Nov 2026, 1,462 logged hours, labelled *New Innovations duty-hours log (export 7 Dec 2026)*. Each shift keeps its hours; months show *h logged*. Zero-hour "Off" days became all-day events. The log's 12 shifts from 30 Nov on were left to the live feed.
+- The log replaced the earlier backfill (101 events from a 28 Sep copy of the schedule in Google Calendar) on every day it covers: it records what happened (e.g. PTO on 12–13 Oct where the copy still showed clinic). Imports can name older copies to replace (`supersedes`); the feed is never replaced. The archive before this import is backed up outside the repo.
+
+### Gaps and decisions
+- No gap remains: the schedule runs from 29 Jun 2026 (the log starts before 1 July, so the months list starts at the first event).
+- The archive copies schedule events into `backend/data` (exception to rule 6): New Innovations deletes past weeks from the feed, so a reference alone can't show them.
+- `vite.config.ts` proxy target can be overridden with `CQOS_API` (used to test against a second backend).
+- Running backends need a restart to serve the new routes. Screenshots and the design book not regenerated.
+
+### Tests
+- Backend 18/18 (5 new), frontend 179/179 (5 new), tsc and ESLint clean. Checked in the browser against a second backend on the same database.
+
 ## 2026-12-07 — Handoff priorities 1–3 (minimal, keyboard-first)
 
 ### Built
