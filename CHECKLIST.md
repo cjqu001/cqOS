@@ -64,6 +64,8 @@ Updated continuously. An item is ticked only when it has been built **and** veri
 - [x] Habit tracker embed → API adapter (read-only)
 - [x] Habit tracker write-back (log from dashboard / voice)
 - [x] Habit quick-add (+1/+5/+10, “10 more”), weekday phrases, profile picker in Settings
+- [x] Phone task list, quick add with dates, Upcoming, safe multi-device sync
+- [x] HTTPS address for the phone (offline opening, microphone)
 - [ ] Google OAuth client → Calendar + Gmail adapters
 - [ ] Microsoft Graph app registration (check institutional policy)
 - [ ] GPU Whisper (CUDA runtime wheels)

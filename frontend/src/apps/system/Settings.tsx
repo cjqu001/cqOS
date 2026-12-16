@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ProfilesSettings } from "../../components/ProfileSwitcher";
 import { Link, useSearchParams } from "react-router-dom";
 import { Icon } from "../../components/Icon";
 import { PageHead, Panel, Seg, Tabs } from "../../components/ui";
@@ -44,13 +45,15 @@ export default function SettingsPage() {
               <div className="field"><span>Theme</span><Seg label="Theme" value={s.theme} onChange={(v) => set({ theme: v })} items={[{ id: "system", label: "System" }, { id: "light", label: "Light", icon: "Sun" }, { id: "dark", label: "Dark", icon: "Moon" }]} /></div>
               <div className="field"><span>Density</span><Seg label="Density" value={s.density} onChange={(v) => set({ density: v })} items={[{ id: "compact", label: "Compact (default)" }, { id: "comfortable", label: "Comfortable" }]} /></div>
               <label className="check"><input type="checkbox" checked={s.contextPanel} onChange={(e) => set({ contextPanel: e.target.checked })} />Show contextual side panel</label>
-              <label className="check"><input type="checkbox" checked={s.sidebarCollapsed} onChange={(e) => set({ sidebarCollapsed: e.target.checked })} />Collapse sidebar</label>
+              <div className="field"><span>Sidebar</span><Seg label="Sidebar" value={s.sidebarCollapsed ? "icons" : "both"} onChange={(v) => set({ sidebarCollapsed: v === "icons" })} items={[{ id: "both", label: "Icons and labels", icon: "PanelLeftOpen" }, { id: "icons", label: "Icons only", icon: "PanelLeftClose" }]} /></div>
+              <label className="check"><input type="checkbox" checked={!s.honorSameTab} onChange={(e) => set({ honorSameTab: !e.target.checked })} />Always open apps and links in a new tab</label>
             </div>
           </Panel>
           <Panel title="Dashboard" icon="LayoutDashboard">
             <p className="small dim">Priority order is fixed: <b>1 Habits → 2 Work → 3 Important</b>. Widget customization (show/hide/reorder lower rows) is planned for Phase 8; the data model already separates widgets from the layout.</p>
-            <p className="small dim" style={{ marginTop: 8 }}>Applications are managed in the <Link to="/launcher">Launcher</Link>.</p>
+            <p className="small dim" style={{ marginTop: 8 }}>Applications are managed in the <Link to="/launcher?manage=1">App Launcher</Link>.</p>
           </Panel>
+          <ProfilesSettings />
           <MonthlyReadingSettings />
           <Panel title="Accessibility" icon="Eye">
             <ul className="small dim" style={{ margin: 0, paddingLeft: 18, lineHeight: 1.7 }}>

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { SystemTabs } from "./SystemMap";
 import { useSearchParams } from "react-router-dom";
 import { Icon } from "../../components/Icon";
 import { Empty, MockBanner, PageHead, Panel, Seg } from "../../components/ui";
@@ -65,6 +66,7 @@ export default function Infrastructure() {
 
   return (
     <div className="page">
+      <SystemTabs />
       <PageHead title="Infrastructure" icon="Server"
         sub={`${stats.networks} networks · ${stats.hosts} machines · ${stats.services} services (${stats.selfHosted} self-hosted) · ${stats.projects} projects`}
         actions={<>

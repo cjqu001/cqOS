@@ -6,6 +6,11 @@ import { DEFAULT_APPS, DEFAULT_CATEGORIES } from "../data/apps";
 import * as seed from "../data/seed";
 import { SEED_INFRA } from "../data/infrastructure";
 import type { Infra } from "./infra";
+import { addToOutbox, emptyOutbox, stampTasks, type Outbox } from "./taskMerge";
+import type { ReadingItem, ReadingMeta } from "./readingList";
+import type { Book, NasLibrary } from "./books";
+import { DEFAULT_PROFILES, OWNER_ID, activeProfileId, scopedKey, type Profile } from "./profiles";
+import { seedBooks } from "../data/books";
 import type {
   AppEntry, BlogPost, CalendarEvent, Category, Collaborator, Email, FileItem, Habit, Idea, Manuscript, Note, Project, ProjectGroup,
   Reference, Repo, Settings, Task, VoiceLogEntry,
@@ -31,6 +36,11 @@ export interface Collections {
   settings: Settings;
   voiceLog: VoiceLogEntry[];
   infra: Infra;
+  reading: ReadingItem[];
+  readingMeta: ReadingMeta;
+  books: Book[];
+  nasLibrary: NasLibrary;
+  profiles: Profile[];
   recent: string[]; // recently visited routes
 }
 
@@ -68,8 +78,28 @@ const seeds: { [K in Key]: () => Collections[K] } = {
   settings: () => ({ ...DEFAULT_SETTINGS }),
   voiceLog: () => [],
   infra: () => structuredClone(SEED_INFRA),
+  reading: () => [],
+  readingMeta: () => ({}),
+  books: seedBooks,
+  nasLibrary: () => ({ files: [] }),
+  profiles: () => structuredClone(DEFAULT_PROFILES),
   recent: () => [],
 };
+
+/** A second person starts with their own empty lists, not the demo data (mock integrations stay, labelled Mock). */
+const FRESH: Partial<{ [K in Key]: () => Collections[K] }> = {
+  tasks: () => [], projects: () => [], projectGroups: () => [], ideas: () => [], habits: () => [], notes: () => [],
+  manuscripts: () => [], books: () => [], reading: () => [], readingMeta: () => ({}), recent: () => [], voiceLog: () => [],
+};
+
+function seedFor<K extends Key>(key: K, profile: string): Collections[K] {
+  if (profile !== OWNER_ID && key === "settings") {
+    const p = (store.get("profiles") as Profile[]).find((x) => x.id === profile);
+    return { ...DEFAULT_SETTINGS, displayName: p?.name ?? profile, habitProfile: p?.habitProfile ?? profile } as Collections[K];
+  }
+  const fresh = profile !== OWNER_ID ? FRESH[key] : undefined;
+  return (fresh ?? seeds[key])() as Collections[K];
+}
 
 // Collections that hold *mock integration* data are regenerated on each load in the
 // demo so dates stay relative to today; user-owned data (apps, tasks…) persists.
@@ -116,22 +146,30 @@ class Store {
   private data: Partial<Collections> = {};
   private listeners = new Map<Key, Set<Listener>>();
   private adapter: StorageAdapter = new LocalStorageAdapter();
-  private remote: ((key: Key, value: unknown) => void) | null = null;
+  private remote: ((key: Key, prev: unknown) => void) | null = null;
+  /** Whose data this is (see core/profiles.ts); fixed for the page's lifetime. */
+  readonly profile = activeProfileId();
 
   get<K extends Key>(key: K): Collections[K] {
     if (!(key in this.data)) {
-      const stored = this.adapter.load(key) as Collections[K] | undefined;
-      this.data[key] = stored ?? seeds[key]();
+      const stored = this.adapter.load(scopedKey(key, this.profile)) as Collections[K] | undefined;
+      this.data[key] = stored ?? seedFor(key, this.profile);
       if (key === "settings") this.data[key] = { ...DEFAULT_SETTINGS, ...(this.data[key] as Settings) } as Collections[K];
     }
     return this.data[key] as Collections[K];
   }
 
   set<K extends Key>(key: K, value: Collections[K] | ((prev: Collections[K]) => Collections[K])) {
-    const next = typeof value === "function" ? (value as (p: Collections[K]) => Collections[K])(this.get(key)) : value;
+    const prev = this.get(key);
+    let next = typeof value === "function" ? (value as (p: Collections[K]) => Collections[K])(prev) : value;
+    if (key === "tasks") {
+      const r = stampTasks(prev as Task[], next as Task[]);
+      next = r.tasks as Collections[K];
+      if (!__CQ_DEMO__ && (r.changed.length || r.removed.length)) this.setOutbox(addToOutbox(this.outbox(), r.changed, r.removed));
+    }
     this.data[key] = next;
-    this.adapter.save(key, next);
-    this.remote?.(key, next);
+    this.adapter.save(scopedKey(key, this.profile), next);
+    this.remote?.(key, prev);
     this.listeners.get(key)?.forEach((l) => l());
   }
 
@@ -144,15 +182,24 @@ class Store {
   /** Replace from an external source (backend hydrate) without echoing back. */
   hydrate<K extends Key>(key: K, value: Collections[K]) {
     this.data[key] = value;
-    this.adapter.save(key, value);
+    this.adapter.save(scopedKey(key, this.profile), value);
     this.listeners.get(key)?.forEach((l) => l());
   }
 
-  setRemote(fn: ((key: Key, value: unknown) => void) | null) { this.remote = fn; }
+  /** Called after every local change, with the value it replaced. */
+  setRemote(fn: ((key: Key, prev: unknown) => void) | null) { this.remote = fn; }
+
+  /** Task changes not yet on the backend (read from storage each time: several tabs share it). */
+  outbox(): Outbox { return (this.adapter.load(scopedKey("taskOutbox", this.profile)) as Outbox | undefined) ?? emptyOutbox(); }
+  setOutbox(box: Outbox) { this.adapter.save(scopedKey("taskOutbox", this.profile), box); }
+
+  /** Other collections changed here but not yet saved on the backend: key -> the value last shared. */
+  unsaved(): Partial<Record<Key, unknown>> { return (this.adapter.load(scopedKey("unsaved", this.profile)) as Partial<Record<Key, unknown>> | undefined) ?? {}; }
+  setUnsaved(v: Partial<Record<Key, unknown>>) { this.adapter.save(scopedKey("unsaved", this.profile), v); }
 
   reset(keys?: Key[]) {
     const ks = keys ?? (Object.keys(seeds) as Key[]);
-    ks.forEach((k) => this.set(k, seeds[k]() as never));
+    ks.forEach((k) => this.set(k, seedFor(k, this.profile) as never));
   }
 
   /** For tests. */

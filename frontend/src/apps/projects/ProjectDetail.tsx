@@ -5,9 +5,9 @@ import { TaskRow } from "../../components/TaskRow";
 import { ReorderableTaskList } from "../../components/ReorderableTaskList";
 import { QuickAddTask } from "../../components/QuickAddTask";
 import { Avatars, Bar, DueBadge, Empty, PageHead, Panel, SourceBadge, Tabs } from "../../components/ui";
-import { agoLabel, relativeLabel, shortDate, uid } from "../../core/dates";
+import { agoLabel, relativeLabel, shortDate } from "../../core/dates";
 import { store, useCollection } from "../../core/store";
-import type { AccessRole, Project, ProjectStatus } from "../../core/types";
+import type { AccessRole, Project, ProjectStatus, Task } from "../../core/types";
 import { PROJECT_CATEGORIES, archiveProject, needsAttention, projectProgress } from "./util";
 
 type Tab = "overview" | "tasks" | "research" | "files" | "email" | "team" | "notes";
@@ -46,9 +46,9 @@ export default function ProjectDetail() {
   const attention = needsAttention(p, tasks);
   const prog = projectProgress(p, tasks);
 
-  const addTask = (title: string, context?: string) => {
-    store.set("tasks", (ts) => [...ts, { id: uid("t"), title, status: "next", projectId: p.id, createdAt: new Date().toISOString(), source: "user", ...(context ? { context } : {}) }]);
-    save({ activity: [{ at: new Date().toISOString(), who: "You", text: `Added task “${title}”` }, ...p.activity] });
+  const addTask = (t: Task) => {
+    store.set("tasks", (ts) => [...ts, { ...t, projectId: p.id }]);
+    save({ activity: [{ at: new Date().toISOString(), who: "You", text: `Added task “${t.title}”` }, ...p.activity] });
   };
 
   const setRole = (cid: string, role: AccessRole | "none") => {
@@ -132,7 +132,7 @@ export default function ProjectDetail() {
               {top3 && next.length > 3 && (
                 <button className="list-more" onClick={() => setSettings((s) => ({ ...s, projectNextTop3: false }))}>+ {next.length - 3} more</button>
               )}
-              <QuickAddTask onAdd={addTask} />
+              <QuickAddTask onAdd={addTask} autoFocus={!editing} />
             </Panel>
             {minimal && (
               <Panel title="Notes" icon="NotebookPen">
@@ -193,7 +193,7 @@ export default function ProjectDetail() {
 
       {tab === "tasks" && (
         <Panel title="Project tasks" icon="ListChecks" flush>
-          <QuickAddTask onAdd={addTask} placeholder="Add a task and press Enter" className="add-task-row top" />
+          <QuickAddTask onAdd={addTask} placeholder="Add a task and press Enter" className="add-task-row top" autoFocus={!editing} />
           {(["next", "waiting", "scheduled", "done"] as const).map((s) => {
             const list = ptasks.filter((t) => t.status === s);
             if (!list.length) return null;

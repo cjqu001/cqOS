@@ -51,13 +51,13 @@ const seeds: Seed[] = [
 
   // Publishing
   { id: "website", name: "Personal Website", description: "Your existing personal website.", url: "", icon: "Globe", category: "publishing", aliases: ["website", "personal website", "my site", "homepage"], integration: 1, lifecycle: "existing", openIn: "new" },
-  { id: "blog", name: "Blog", description: "Your existing blog. Drafts tracked in CQ OS.", url: "", route: "/blog", icon: "Newspaper", category: "publishing", aliases: ["blog", "my blog", "posts"], integration: 1, lifecycle: "existing" },
+  { id: "blog", name: "Blog", description: "Your daily-notes blog on the NAS.", url: "http://home-nas:8099/", icon: "Newspaper", category: "publishing", aliases: ["blog", "my blog", "posts"], integration: 1, lifecycle: "existing" },
 ];
 
 export const DEFAULT_APPS: AppEntry[] = seeds.map((s, i) => ({
   favorite: false,
   pinned: false,
-  openIn: "same",
+  openIn: "new",
   embed: false,
   healthCheck: false,
   ...s,

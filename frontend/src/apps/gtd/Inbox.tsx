@@ -5,6 +5,7 @@ import { PageHead, Panel } from "../../components/ui";
 import { agoLabel, rel, uid } from "../../core/dates";
 import { useOS } from "../../core/os";
 import { store, useCollection } from "../../core/store";
+import { usePhone } from "../../core/usePhone";
 import type { Energy, Project, Task } from "../../core/types";
 
 import { CONTEXTS } from "../../core/contexts";
@@ -17,6 +18,7 @@ export default function Inbox() {
   const [tasks] = useCollection("tasks");
   const [projects] = useCollection("projects");
   const os = useOS();
+  const phone = usePhone(); // the steps sit under the list there, so picking an item scrolls to them
   const inbox = tasks.filter((t) => t.status === "inbox").sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const [selId, setSelId] = useState<string | undefined>(inbox[0]?.id);
   const sel = inbox.find((t) => t.id === selId) ?? inbox[0];
@@ -64,7 +66,8 @@ export default function Inbox() {
           </div>
           <ul className="list" role="listbox" aria-label="Inbox items">
             {inbox.map((t) => (
-              <li key={t.id} className="list-row clickable" role="option" aria-selected={sel?.id === t.id} onClick={() => setSelId(t.id)}
+              <li key={t.id} className="list-row clickable" role="option" aria-selected={sel?.id === t.id}
+                onClick={(e) => { setSelId(t.id); if (phone) e.currentTarget.closest(".panel")?.nextElementSibling?.scrollIntoView({ behavior: "smooth" }); }}
                 style={sel?.id === t.id ? { background: "var(--accent-soft)" } : undefined}>
                 <Icon name={kindIcon(t.kind)} size={14} className="muted" />
                 <span className="grow truncate">{t.title}</span>

@@ -1,0 +1,82 @@
+/* Phones and narrow tablets (same width as core/usePhone.ts). Loaded last, so it can overrule the dense desktop rules. */
+@media (max-width: 900px) {
+  /* iOS zooms into any field with text under 16px and doesn't zoom back out. */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea { font-size: 16px !important; }
+  .input:not(textarea), .select { height: 42px; }
+  button, a, label { touch-action: manipulation; }
+  .btn { height: 40px; padding: 0 14px; }
+  .btn-sm { height: 34px; padding: 0 11px; font-size: 13px; }
+  .icon-btn { width: 40px; height: 40px; }
+  .icon-btn.sm { width: 34px; height: 34px; }
+
+  /* The address bar slides in and out: follow the visible height, and keep clear of the notch and home bar. */
+  .shell { height: 100dvh; }
+  .topbar { padding-top: env(safe-area-inset-top); height: calc(var(--topbar-h) + env(safe-area-inset-top)); }
+  .shell:not(.mobile-open) .sidebar { box-shadow: none; }
+  .topbar .tasks-btn { display: none; } /* Tasks is in the tab bar */
+  .content { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+  .page { padding: 12px 12px calc(96px + env(safe-area-inset-bottom)); }
+  /* Side-by-side columns set in the page itself (Inbox, Email, Zotero, Files) stack. */
+  .page > .grid[style*="grid-template-columns"] { grid-template-columns: minmax(0, 1fr) !important; }
+  .panel-head { flex-wrap: wrap; }
+  .gcal-page .page-head .actions { margin-left: auto; }
+  .nav-link { min-height: 42px; }
+  .nav-key { display: none; }
+
+  .mobile-tabbar a, .mobile-tabbar button { flex: 1; min-height: 46px; justify-content: center; padding: 2px 0; font-size: 11px; cursor: pointer; }
+  .mobile-tabbar .add-fab { width: 52px; height: 52px; border-radius: 50%; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; margin-top: -16px; box-shadow: var(--shadow-pop); }
+  .toasts { left: 12px; right: 12px; bottom: calc(84px + env(safe-area-inset-bottom)); align-items: stretch; }
+  .toast { justify-content: space-between; max-width: none; padding: 12px 14px; }
+  .toast button { padding: 4px 8px; margin: -4px -4px -4px 0; }
+
+  /* Dialogs fill the width, start at the top (the keyboard covers the bottom) and scroll inside. */
+  .overlay { padding: calc(8px + env(safe-area-inset-top)) 8px 8px; }
+  .dialog { max-height: calc(100dvh - 16px - env(safe-area-inset-top)); width: 100%; }
+  .dialog-foot { flex-wrap: wrap; }
+  .hide-phone { display: none; }
+  .dialog-foot .btn { padding: 0 11px; }
+
+  .add-sheet-text { width: 100%; border: 0; outline: none; resize: none; background: none; color: var(--text); font: inherit; font-size: 18px !important; line-height: 1.4; padding: 16px 16px 8px; min-height: 76px; field-sizing: content; max-height: 40dvh; }
+  .add-sheet .found-chips { padding: 0 16px 8px; }
+  .found-chip { padding: 6px 11px; font-size: 13.5px; }
+  .add-sheet-hints { display: flex; gap: 6px; overflow-x: auto; padding: 4px 16px 10px; scrollbar-width: none; }
+  .add-sheet-hints button { flex-shrink: 0; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text-2); border-radius: 999px; padding: 7px 12px; font: inherit; font-size: 13.5px; }
+  .add-sheet-foot { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--border); }
+
+  /* Task list */
+  .tasks-page > .tabs { display: none; } /* the tab bar already has Projects and Tasks */
+  .tasks-page .gtasks { display: flex; flex-direction: column; align-items: stretch; gap: 12px; }
+  .gtasks-nav { position: static; flex-direction: row; flex-wrap: nowrap; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 -12px; padding: 0 12px; }
+  .gtasks-nav::-webkit-scrollbar, .add-sheet-hints::-webkit-scrollbar { display: none; }
+  .gtasks-nav-item, .gtasks-nav .gtasks-nav-more { flex-shrink: 0; min-height: 38px; padding: 0 13px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); font-size: 14px; text-decoration: none; }
+  .gtasks-nav-item.active { border-color: var(--accent); background: var(--accent-soft); }
+  .gtasks-nav .gtasks-nav-more { display: flex; margin: 0; font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--text-2); }
+  .gtasks-list, .agenda { max-width: none; }
+  .gtasks-list { padding: 8px 0; }
+  .gtasks-title { font-size: 20px; padding-top: 4px; }
+  .gtasks-add { font-size: 16px; min-height: 48px; }
+  .found-chips { padding-left: 40px; }
+
+  .task-row, .gtasks-list .list-row { align-items: flex-start; gap: 0; min-height: 48px; padding: 0 6px 0 0; border-radius: 0; }
+  .gtasks-list .list-row + .list-row { border-top: 1px solid var(--border); }
+  .task-row.compact { min-height: 46px; }
+  /* A finger-sized target around a normal-sized circle. */
+  .task-row .tick, .gtasks-list .task-row .tick { width: 22px; height: 22px; margin: 13px 12px; position: relative; }
+  .task-row .tick::after { content: ""; position: absolute; inset: -13px -12px; }
+  .task-row > .grow { padding: 3px 0 9px; min-width: 0; }
+  .task-row .task-title, .task-row .task-title.truncate { white-space: normal; overflow-wrap: anywhere; font-size: 16px; line-height: 1.35; padding: 10px 0 0; text-align: left; }
+  .plan-line { font-size: 13px; margin-top: 3px; }
+  .task-row .meta { padding-top: 13px; }
+  .task-row .task-edit, .gtasks-list .meta .tiny { display: none; }
+  .task-notes-preview { font-size: 13.5px; }
+  .task-row .tiny { font-size: 12.5px; }
+
+  .when-fields { grid-template-columns: 1fr 1fr; }
+  .when-quick .chip, .context-chips .chip { font-size: 14px; padding: 7px 13px; }
+  .task-editor { grid-template-columns: 1fr; gap: 14px; }
+
+  .agenda-items li { grid-template-columns: minmax(0, 1fr); padding: 8px 12px; }
+  .agenda-items time { grid-row: auto; font-size: 13px; }
+  .agenda-items b { font-size: 15px; }
+  .agenda-day h2 { font-size: 17px; }
+}

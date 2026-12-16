@@ -1,8 +1,10 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Icon } from "../../components/Icon";
 import { LifecycleBadge, MockBanner, PageHead, Panel } from "../../components/ui";
 import { agoLabel, relativeLabel } from "../../core/dates";
 import { useOS } from "../../core/os";
+import { apiBase } from "../../core/backend";
 import { useCollection } from "../../core/store";
 
 export function Media() {
@@ -12,7 +14,7 @@ export function Media() {
   return (
     <div className="page">
       <PageHead title="Media" icon="Clapperboard" sub="Your NAS-hosted media apps. CQ OS launches them — it doesn’t replace them."
-        actions={<Link className="btn" to="/launcher?view=category"><Icon name="Plus" size={14} />Add a media app</Link>} />
+        actions={<Link className="btn" to="/launcher?manage=1"><Icon name="Plus" size={14} />Add a media app</Link>} />
       <div className="grid cols-4" style={{ marginBottom: 12 }}>
         {media.map((a) => (
           <div key={a.id} className="panel" style={{ padding: 14 }}>
@@ -53,28 +55,55 @@ export function Media() {
   );
 }
 
+/** A repository as the backend's GitHub adapter returns it. */
+export interface LiveRepo { name: string; description: string; language: string; private: boolean; archived: boolean; fork: boolean; pushedAt: string; url: string; stars: number }
+
+/** GitHub: every repository on your account as a square tile (live from the backend; mock in the demo). */
 export function GitHub() {
-  const [repos] = useCollection("repos");
-  const [projects] = useCollection("projects");
+  const [mock] = useCollection("repos");
+  const [live, setLive] = useState<{ repos: LiveRepo[]; owner: string } | null>(null);
+  const [state, setState] = useState<"loading" | "live" | "mock">("loading");
+  const [q, setQ] = useState("");
+  const load = (refresh = false) => {
+    setState("loading");
+    fetch(`${apiBase()}/api/integrations/github/repos${refresh ? "?refresh=true" : ""}`)
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((d: { repos: LiveRepo[]; owner: string }) => { setLive(d); setState("live"); })
+      .catch(() => setState("mock"));
+  };
+  useEffect(() => { if (__CQ_DEMO__ && !apiBase()) setState("mock"); else load(); }, []);
+
+  const owner = live?.owner ?? "cjqu001";
+  const all: LiveRepo[] = state === "live" && live ? live.repos
+    : mock.map((r) => ({ name: r.name, description: r.description, language: r.language, private: false, archived: false, fork: false, pushedAt: r.lastPush, url: `https://github.com/${owner}/${r.name}`, stars: 0 }));
+  const needle = q.trim().toLowerCase();
+  const repos = needle ? all.filter((r) => `${r.name} ${r.description} ${r.language}`.toLowerCase().includes(needle)) : all;
   return (
     <div className="page">
-      <PageHead title="GitHub" icon="Github" sub="Repositories, issues and activity across your coding projects."
-        actions={<a className="btn" href="https://github.com/cjqu001" target="_blank" rel="noreferrer"><Icon name="ExternalLink" size={14} />github.com/cjqu001</a>} />
-      <div style={{ marginBottom: 12 }}><MockBanner>Mock data except the CQ OS repo name. Planned adapter: GitHub REST API with a fine-grained read-only token stored in the backend.</MockBanner></div>
-      <Panel title="Repositories" icon="Code2" flush>
-        <ul className="list">
-          {repos.map((r) => (
-            <li key={r.name} className="list-row">
-              <Icon name="Github" size={15} className="muted" />
-              <div className="grow"><b className="small">{r.name}</b><div className="tiny muted">{r.description}</div></div>
-              {r.projectId && <Link className="badge accent" to={`/projects/${r.projectId}`}>{projects.find((p) => p.id === r.projectId)?.name}</Link>}
-              <span className="badge outline">{r.language}</span>
-              <span className="tiny muted num">{r.openIssues} issues · {r.openPrs} PRs</span>
-              <span className="tiny muted" style={{ width: 70, textAlign: "right" }}>{agoLabel(r.lastPush)}</span>
-            </li>
-          ))}
-        </ul>
-      </Panel>
+      <PageHead title="GitHub" icon="Github" sub={state === "live" ? `${all.length} repositories on ${owner}` : "Repositories on your GitHub account"}
+        actions={<>
+          <input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter repositories" aria-label="Filter repositories" style={{ width: 200 }} />
+          {state !== "mock" && <button className="btn" onClick={() => load(true)} disabled={state === "loading"} title="Fetch the list again from GitHub"><Icon name="RefreshCw" size={14} />Refresh</button>}
+          <a className="btn" href={`https://github.com/${owner}`} target="_blank" rel="noreferrer"><Icon name="ExternalLink" size={14} />github.com/{owner}</a>
+        </>} />
+      {state === "mock" && <div style={{ marginBottom: 12 }}><MockBanner>Mock repositories. With the backend running, this page lists every repository on your account (via the signed-in GitHub CLI, or the public API).</MockBanner></div>}
+      {state === "loading" && !live && <p className="muted small">Loading repositories…</p>}
+      <div className="repo-grid">
+        {repos.map((r) => (
+          <a key={r.name} className={`repo-tile${r.archived ? " archived" : ""}`} href={r.url} target="_blank" rel="noreferrer" title={r.description || r.name}>
+            <div className="repo-tile-top">
+              <Icon name="Github" size={16} className="muted" />
+              {r.private && <Icon name="Lock" size={12} className="muted" aria-label="Private" />}
+              {r.archived && <span className="badge outline tiny">archived</span>}
+              {r.fork && <span className="badge outline tiny">fork</span>}
+            </div>
+            <b className="repo-tile-name">{r.name}</b>
+            {r.description && <span className="repo-tile-desc">{r.description}</span>}
+            <span className="repo-tile-foot tiny muted">{r.language && <span>{r.language}</span>}{r.pushedAt && <span>{agoLabel(r.pushedAt)}</span>}</span>
+          </a>
+        ))}
+      </div>
+      {!repos.length && state !== "loading" && <p className="muted small">{needle ? "No repositories match." : "No repositories found."}</p>}
     </div>
   );
 }

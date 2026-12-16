@@ -13,6 +13,7 @@ import { useCollection, useSettings } from "../../core/store";
 import { speak } from "../../core/voice";
 import { ROUTES } from "../../core/commands";
 import { projectProgress } from "../projects/util";
+import { outsideProjects } from "../../core/taskScope";
 
 export default function Today() {
   const [tasks] = useCollection("tasks");
@@ -30,7 +31,8 @@ export default function Today() {
   const [params] = useSearchParams();
   const briefing = useMemo(() => buildBriefing({ tasks, events, emails, projects, habits }), [tasks, events, emails, projects, habits]);
 
-  const work = tasks
+  // Work to do lists tasks outside projects; project tasks live on their project.
+  const work = outsideProjects(tasks, projects)
     .filter((t) => t.status === "next" && !t.important)
     .sort((a, b) => (a.due ? daysUntil(a.due) : 99) - (b.due ? daysUntil(b.due) : 99) || (a.priority ?? 3) - (b.priority ?? 3));
   const doneToday = tasks.filter((t) => t.status === "done" && t.completedAt && new Date(t.completedAt).toDateString() === new Date().toDateString());

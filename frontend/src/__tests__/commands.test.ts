@@ -25,6 +25,8 @@ describe("interpret — handoff voice commands", () => {
 describe("interpret — variations", () => {
   it("handles natural variations and mishearings", () => {
     expect(id("could you show me my agenda")).toBe("nav:/calendar");
+    expect(id("open my block schedule")).toBe("act:residency-schedule");
+    expect(id("show my rotations")).toBe("act:residency-schedule");
     expect(id("bring up the launcher")).toBe("nav:/launcher");
     expect(id("open jelly fin")).toBe("app:jellyfin");
     expect(id("open zotaro")).toBe("nav:/zotero"); // fuzzy
@@ -80,5 +82,15 @@ describe("real transcripts from local Whisper (scripts/voice_e2e.py)", () => {
   const rows = (fixture as { results: { transcript: string; expected: string }[] }).results;
   it.each(rows.map((r) => [r.transcript, r.expected]))("“%s” → %s", (t, expected) => {
     expect(id(t)).toBe(expected);
+  });
+});
+
+describe("interpret — project backup and the Tasks list", () => {
+  it("maps backup and Tasks list phrases", () => {
+    expect(id("export projects")).toBe("act:export-projects");
+    expect(id("import projects")).toBe("act:import-projects");
+    expect(id("open tasks list")).toBe("act:mind-dump");
+    expect(id("mind dump")).toBe("act:mind-dump");
+    expect(id("hide tasks column")).toBe("act:tasks-column");
   });
 });

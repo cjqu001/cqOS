@@ -31,6 +31,9 @@ CQ OS is one calm command center for a busy clinical, academic and personal life
 | 👥 **Collaboration by project** | Co-authors see only the projects they’re invited to — never your personal dashboard. |
 | 🧩 **Modular** | Modular monolith with an application registry, a command registry and integration adapters. |
 | 🗺️ **Infrastructure map** | Networks, machines, self-hosted services and where each project runs, on one page (`/infra`). |
+| 📚 **Reading list** | Chrome's Reading List imported automatically from the local Chrome profile (`/reading`). |
+| 🧭 **App launcher** | Every linked service from the app registry as compact tiles with live up/down status (`/launcher`); *Edit* to manage them. |
+| 🕸️ **System map** | One node graph of apps, machines, networks and services, with Infrastructure, Architecture and Ecosystem as tabs (`/system`). |
 
 ## Dashboard priorities
 
@@ -50,7 +53,7 @@ The application launcher is always one click away (top bar dock, favorites strip
 | **GTD inbox (clarify)** | **Voice assistant** | **Ecosystem map** |
 | ![Inbox](docs/screenshots/04-gtd-inbox.png) | ![Voice](docs/screenshots/26-voice-command-result.png) | ![Map](docs/screenshots/20-ecosystem-map.png) |
 | **Research hub** | **Files & NAS** | **Mobile** |
-| ![Research](docs/screenshots/13-research-hub.png) | ![Files](docs/screenshots/15-files.png) | <img src="docs/screenshots/m01-dashboard.png" width="180" alt="Mobile dashboard"> |
+| ![Research](docs/screenshots/13-research-hub.png) | ![Files](docs/screenshots/15-files.png) | <img src="docs/screenshots/m06-tasks.png" width="180" alt="Tasks on a phone"> |
 
 All screenshots: [`docs/screenshots/`](docs/screenshots/). Every screenshot is the real application with synthetic data.
 
@@ -102,13 +105,14 @@ More: [ARCHITECTURE.md](ARCHITECTURE.md) · [layers](docs/diagrams/layers.svg) �
 | Dashboard, launcher, navigation, command palette | ✅ Working (persists locally; backend write-through) |
 | Voice navigation | ✅ Working — local faster-whisper; 24/24 synthesized handoff commands transcribed and routed. Live-microphone check on your hardware still to do. |
 | GTD inbox, tasks, engage, daily/weekly review | ✅ Working |
+| Phone: tasks, quick add with dates, Upcoming, multi-device sync | ✅ Working; offline opening and microphone over HTTPS (`tailscale serve`) |
 | Project management (list, kanban, timeline, calendar, detail) | ✅ Working prototype (fictional data) |
 | Collaboration (project-level access, collaborator preview) | 🟡 Concept + data model; accounts in Phase 4 |
 | Academic writing | 🟡 Prototype (sections, comments, versions, citations, Markdown export) |
 | Email, calendar, Zotero, Obsidian, GitHub, files | 🟠 **Mock integrations** — clearly labelled in the UI |
 | Backend (FastAPI + SQLite, health checks, transcription) | ✅ Working |
 | Habit tracker | ✅ Live adapter (dashboard + Habits page): read, log, quick-add, mark missed, clear — by click or voice; profile picker in Settings |
-| Tests | ✅ 124 frontend + 11 backend tests, run in CI |
+| Tests | ✅ 336 frontend + 53 backend tests, run in CI |
 
 Details: [CHECKLIST.md](CHECKLIST.md) · [PROGRESS.md](PROGRESS.md) · [ROADMAP.md](ROADMAP.md) · [INTEGRATIONS.md](INTEGRATIONS.md)
 
@@ -140,6 +144,8 @@ cd cqOS
 ```
 
 `start.ps1` is safe to run twice (it skips servers that are already up and just opens the browser). For a one-click **desktop shortcut**, point it at `powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Minimized -File <repo>\scripts\start.ps1` with icon `scripts\cqos.ico`. The app has no login, so only allow LAN access on networks you trust and never port-forward it.
+
+**Start at sign-in:** `.\scripts\start.ps1 -InstallAutostart` adds a Startup-folder shortcut that starts the backend and app (minimized, no browser tab) every time you sign in to Windows; `-RemoveAutostart` takes it away. The backend also serves your local pages (`/api/local/<name>/`), so those links work from sign-in too.
 
 macOS/Linux: `./scripts/setup.sh` then `./scripts/start.sh`.
 
@@ -176,8 +182,6 @@ Press the **Voice** button (or `Alt M`), speak, and pause. Or type the same word
 Any app you add in the launcher is instantly voice-addressable (“open *name*” or any alias). Full list: [VOICE_COMMANDS.md](VOICE_COMMANDS.md).
 
 ## Roadmap
-
-![Roadmap](docs/diagrams/roadmap.svg)
 
 Phase 1 Foundation ✅ → 2 Daily organization → 3 Knowledge & research → 4 Collaboration → 5 Academic writing → 6 Local intelligence → 7 Conversational assistant → 8 Expansion. See [ROADMAP.md](ROADMAP.md).
 

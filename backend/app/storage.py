@@ -14,7 +14,7 @@ import sqlite3
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 _lock = threading.Lock()
 _DEFAULT = Path(__file__).resolve().parents[1] / "data" / "cqos.sqlite3"
@@ -46,14 +46,46 @@ def get(key: str) -> Any | None:
     return json.loads(row[0]) if row else None
 
 
-def put(key: str, value: Any) -> None:
-    now = datetime.now(timezone.utc).isoformat()
+def get_with_rev(key: str) -> tuple[Any | None, str | None]:
+    """The document and its revision (when it was last written)."""
     with _lock, _connect() as con:
-        con.execute(
-            "INSERT INTO documents(key, value, updated_at) VALUES (?, ?, ?) "
-            "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
-            (key, json.dumps(value), now),
-        )
+        row = con.execute("SELECT value, updated_at FROM documents WHERE key = ?", (key,)).fetchone()
+    return (json.loads(row[0]), row[1]) if row else (None, None)
+
+
+def revs() -> dict[str, str]:
+    """Every document's revision, so a device can tell what changed without downloading it all."""
+    with _lock, _connect() as con:
+        return dict(con.execute("SELECT key, updated_at FROM documents").fetchall())
+
+
+def _write(con: sqlite3.Connection, key: str, value: Any) -> str:
+    now = datetime.now(timezone.utc).isoformat()
+    con.execute(
+        "INSERT INTO documents(key, value, updated_at) VALUES (?, ?, ?) "
+        "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+        (key, json.dumps(value), now),
+    )
+    return now
+
+
+def put(key: str, value: Any) -> str:
+    """Save a document; returns its new revision."""
+    with _lock, _connect() as con:
+        return _write(con, key, value)
+
+
+def mutate(keys: list[str], fn: Callable[[dict[str, Any]], dict[str, Any]]) -> None:
+    """Read, change and write several documents as one step, so two devices saving at once can't lose an edit."""
+    with _lock, _connect() as con:
+        con.execute("BEGIN IMMEDIATE")
+        docs: dict[str, Any] = {}
+        for k in keys:
+            row = con.execute("SELECT value FROM documents WHERE key = ?", (k,)).fetchone()
+            docs[k] = json.loads(row[0]) if row else None
+        for k, v in fn(docs).items():
+            if v != docs.get(k):
+                _write(con, k, v)
 
 
 def delete(key: str) -> None:

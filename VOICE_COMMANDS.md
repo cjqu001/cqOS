@@ -29,6 +29,8 @@ Navigation (any of the verbs *open, show, show me, go to, take me to, launch, st
 | “show my calendar” / “my schedule” / “agenda” | Calendar |
 | “open my habit tracker” / “habits” | Habits |
 | “show my tasks” / “to do list” / “next actions” | Tasks |
+| “what’s coming up” | Tasks → Upcoming |
+| “share my days off” | Calendar → Share days off |
 | “show my projects” | Projects |
 | “open my financial dashboard” / “finances” / “budget” | Finances |
 | “open Zotero” / “references” | Zotero |

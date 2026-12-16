@@ -54,6 +54,18 @@ export function timeLabel(iso: string): string {
   return new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 }
 
+/** "Done Mon, Dec 14 · 3:42 PM" for an ISO time or a local "YYYY-MM-DD HH:MM" stamp. */
+export function doneLabel(when: string): string {
+  const d = new Date(when.includes("T") ? when : when.replace(" ", "T"));
+  if (Number.isNaN(d.getTime())) return "";
+  return `Done ${d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })} · ${timeLabel(d.toISOString())}`;
+}
+
+/** Local "YYYY-MM-DD HH:MM", the stamp written into Mind dump text when an item is ticked. */
+export function localStamp(d: Date = new Date()): string {
+  return `${isoDate(d)} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+
 export function shortDate(s: string): string {
   return parseDate(s.slice(0, 10)).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }

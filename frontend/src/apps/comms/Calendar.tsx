@@ -1,11 +1,15 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Icon } from "../../components/Icon";
-import { PageHead, Panel, Seg } from "../../components/ui";
+import { PageHead, Panel } from "../../components/ui";
 import { addDays } from "../../core/dates";
-import { store, useCollection } from "../../core/store";
+import { useCollection } from "../../core/store";
 import { parseGoogleCalendarEmbed } from "./googleEmbed";
-import { ResidencySchedule } from "./Residency";
+import { usePhone } from "../../core/usePhone";
+import { Upcoming } from "../gtd/Upcoming";
+import { ShareDaysOff } from "./ShareDaysOff";
+import { useBackend } from "../../core/backend";
+import { BlockScheduleSection, GOOGLE_CALENDAR_URL } from "./BlockSchedule";
 
 /** First free slot of `minutes` today/tomorrow between 8:00 and 18:00. */
 export function findFreeSlot(events: { start: string; end: string }[], minutes: number, from = new Date()): Date {
@@ -54,35 +58,34 @@ function GoogleSetup({ current, onDone }: { current?: string; onDone: () => void
   );
 }
 
+/** Calendar page: Google Calendar inline; the residency block schedule folded underneath (opens on click, remembered). */
 export default function Calendar() {
   const [settings, setSettings] = useCollection("settings");
   const [setupOpen, setSetupOpen] = useState(false);
   const embed = settings.googleCalendarEmbed;
+  // Phone browsers block the sign-in Google's embedded calendar needs, so a phone gets the day-by-day list instead.
+  const phone = usePhone();
+  const backend = useBackend();
   const [params, setParams] = useSearchParams();
-  const asked = params.get("view");
-  useEffect(() => {
-    if (asked !== "google" && asked !== "residency") return;
-    if (store.get("settings").calendarView !== asked) store.set("settings", (s) => ({ ...s, calendarView: asked }));
-    setParams({}, { replace: true });
-  }, [asked, setParams]);
-  const view = asked === "google" || asked === "residency" ? asked : settings.calendarView ?? "residency";
+  const sharing = backend.ok && params.get("share") === "1";
+  const residencyOpen = !!settings.calendarResidencyOpen;
   return (
-    <div className={`page${view === "google" ? " gcal-page" : ""}`}>
+    <div className="page gcal-page">
       <PageHead title="Calendar" icon="CalendarDays"
-        sub={view === "residency" ? "Residency schedule from New Innovations, since July 2026" : undefined}
         actions={<>
-          {view === "google" && embed && !setupOpen && <>
-            <a className="btn btn-ghost" href="https://calendar.google.com/calendar/r" target="_blank" rel="noreferrer"><Icon name="ExternalLink" size={14} />Open in Google</a>
-            <button className="btn btn-ghost" onClick={() => setSetupOpen(true)}><Icon name="Settings" size={14} />Change</button>
-          </>}
-          <Seg label="Calendar view" value={view} onChange={(v) => setSettings((s) => ({ ...s, calendarView: v }))}
-            items={[{ id: "residency", label: "Residency" }, { id: "google", label: "Google" }]} />
+          {backend.ok && <button className="btn btn-ghost" aria-expanded={sharing} onClick={() => setParams(sharing ? {} : { share: "1" }, { replace: true })}><Icon name="Share2" size={14} />Share days off</button>}
+          <a className="btn btn-ghost" href={GOOGLE_CALENDAR_URL} target="_blank" rel="noreferrer"><Icon name="ExternalLink" size={14} />Open in Google</a>
+          {embed && !setupOpen && !phone && <button className="btn btn-ghost" onClick={() => setSetupOpen(true)}><Icon name="Settings" size={14} />Change</button>}
         </>} />
-      {view === "residency"
-        ? <ResidencySchedule />
-        : !embed || setupOpen
-          ? <GoogleSetup current={embed} onDone={() => setSetupOpen(false)} />
-          : <iframe className="gcal-frame" src={embed} title="Google Calendar" />}
+      {sharing && <ShareDaysOff onClose={() => setParams({}, { replace: true })} />}
+      {phone ? <Upcoming /> : !embed || setupOpen
+        ? <GoogleSetup current={embed} onDone={() => setSetupOpen(false)} />
+        : <iframe className="gcal-frame" src={embed} title="Google Calendar" />}
+      <details className="cal-residency" open={residencyOpen}
+        onToggle={(e) => { const open = (e.currentTarget as HTMLDetailsElement).open; if (open !== residencyOpen) setSettings((s) => ({ ...s, calendarResidencyOpen: open || undefined })); }}>
+        <summary><Icon name="Stethoscope" size={14} />Residency block schedule <span className="tiny muted">New Innovations</span></summary>
+        {residencyOpen && <BlockScheduleSection embedded />}
+      </details>
     </div>
   );
 }

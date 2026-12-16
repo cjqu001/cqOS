@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { SystemTabs } from "./SystemMap";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Icon } from "../../components/Icon";
 import { LifecycleBadge, LifecycleLegend, PageHead, Panel, Seg } from "../../components/ui";
@@ -96,6 +97,7 @@ export default function EcosystemMap() {
 
   return (
     <div className="page">
+      <SystemTabs />
       <PageHead title="Ecosystem Map" icon="Network" sub={`${ECOSYSTEM.length} branches · ${ECOSYSTEM.reduce((n, b) => n + b.nodes.length, 0)} applications and services. Click a branch to focus it, click an app for details.`}
         actions={<Seg label="Filter" value={filter} onChange={setFilter} items={[{ id: "all", label: "All" }, { id: "existing", label: `Existing ${counts.existing ?? 0}` }, { id: "phase1", label: `Phase 1 ${counts.phase1 ?? 0}` }, { id: "future", label: `Future ${counts.future ?? 0}` }, { id: "external", label: `External ${counts.external ?? 0}` }]} />} />
       <div style={{ marginBottom: 10 }}><LifecycleLegend /></div>

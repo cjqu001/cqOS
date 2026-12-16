@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { RESEARCH_TABS, RouteTabs } from "../../components/RouteTabs";
 import { Link, useSearchParams } from "react-router-dom";
 import { Icon } from "../../components/Icon";
 import { MockBanner, PageHead, Panel, Seg } from "../../components/ui";
@@ -30,6 +31,7 @@ export default function Zotero() {
 
   return (
     <div className="page">
+      <RouteTabs tabs={RESEARCH_TABS} />
       <PageHead title="Zotero" icon="Library" sub="Reference library. Zotero remains the source of truth; CQ OS reads it and links references to projects and manuscripts."
         actions={<a className="btn" href="https://www.zotero.org/mylibrary" target="_blank" rel="noreferrer"><Icon name="ExternalLink" size={14} />Zotero web library</a>} />
       <div style={{ marginBottom: 12 }}><MockBanner>Mock adapter — sample references with placeholder DOIs. Planned: Zotero local API (desktop, localhost:23119) or Zotero Web API with your key.</MockBanner></div>

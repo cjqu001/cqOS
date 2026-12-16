@@ -8,10 +8,12 @@ import { uid } from "../../core/dates";
 import { store, useSettings } from "../../core/store";
 import type { Project, ProjectGroup, ProjectSort, Task } from "../../core/types";
 import {
-  addGroup, applyQuickEdit, archiveProject, deleteGroup, deleteProject, groupSections, moveGroup, moveProjectToCard, nudgeProject, placeGroup,
-  projectTasks, renameGroup, setProjectGroup, sortedGroups, taskCounts, unarchiveProject, type ChecklistItem, type QuickEditDraft,
-  cardTasks, resetBoardLayout, setCardLayout, splitPinned,
+  applyQuickEdit, archiveProject, deleteProject, moveProject, nudgeProject,
+  projectTasks, taskCounts, unarchiveProject, type ChecklistItem, type QuickEditDraft,
+  cardTasks, isBareClick, resetBoardLayout, setCardLayout, splitPinned,
 } from "./util";
+import type { ProjectSelection } from "./ProjectLog";
+import { MindDumpPanel } from "./MindDumpPanel";
 
 /* Shared actions so the card menu and the editor behave the same. */
 export const projectActions = {
@@ -37,45 +39,39 @@ function DeleteConfirm({ project, tasks, onCancel, onDone }: { project: Project;
 }
 
 /** Card board: projects in user-named groups (stacked in the user's order), each a card with a quick editor. */
-export function ProjectCards({ projects, tasks, groups, query, sort, onSortCustom, minimal, editLayout = false, onDoneLayout }: {
+export function ProjectCards({ projects, tasks, query, sort, onSortCustom, minimal, editLayout = false, onDoneLayout, select }: {
   projects: Project[]; tasks: Task[]; groups: ProjectGroup[]; query: string; sort: ProjectSort; onSortCustom: () => void; minimal?: boolean;
   /** Edit layout mode: card sizes, pins, columns and drag handles are shown only here. */
   editLayout?: boolean; onDoneLayout?: () => void;
+  /** When set, cards show a checkbox and a click on the card selects it. */
+  select?: ProjectSelection;
 }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [menuId, setMenuId] = useState<string | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [drag, setDrag] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
-  const [renaming, setRenaming] = useState<string | null>(null);
-  const [confirmGroup, setConfirmGroup] = useState<string | null>(null);
-  const [dragGroup, setDragGroup] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const [settings, setSettings] = useSettings();
   const open = projects.find((p) => p.id === openId) ?? null;
   const custom = sort === "custom";
   const searching = !!query.trim();
-  const ordered = sortedGroups(groups);
 
   const { pinned, rest } = splitPinned(projects);
-  const sections = groupSections(rest, groups).filter((s) => !searching || s.projects.length);
   const cols = settings.projectColumns;
   const top3 = !!settings.projectCardTop3;
   const gridClass = `project-cards${cols ? " fixed-cols" : ""}`;
   const gridStyle = cols ? ({ "--cols": cols } as React.CSSProperties) : undefined;
-  if (!projects.length && !groups.length) return <Empty>{searching ? "No matching projects." : "No projects yet. Create your first project."}</Empty>;
+  if (!projects.length) return <Empty>{searching ? "No matching projects." : "No projects yet. Create your first project."}</Empty>;
 
-  const setGroups = (fn: (g: ProjectGroup[]) => ProjectGroup[]) => store.set("projectGroups", fn);
-  const newGroup = () => { const id = uid("g"); setGroups((g) => addGroup(g, "New group", id)); setRenaming(id); };
-  const endDrag = () => { setDrag(null); setDragGroup(null); setOver(null); };
+  const endDrag = () => { setDrag(null); setOver(null); };
   const layout = (id: string, patch: Partial<NonNullable<Project["card"]>>) => store.set("projects", (ps) => setCardLayout(ps, id, patch));
-  const addTask = (projectId: string, title: string) =>
-    store.set("tasks", (ts) => [...ts, { id: uid("t"), title, status: "next", projectId, createdAt: new Date().toISOString(), source: "user" }]);
-  const canDrag = custom && editLayout;
+  const addTask = (projectId: string, t: Task) => store.set("tasks", (ts) => [...ts, { ...t, projectId }]);
+  // Drag any card to a new spot whenever the board is in "My order".
+  const canDrag = custom && !searching && !select;
 
   const renderCard = (p: Project, i: number, list: Project[]) => {
     const archived = p.status === "archived";
-    const otherGroups = ordered.filter((g) => g.id !== p.groupId);
     const open = cardTasks(p.id, tasks);
     const showAll = !top3 || !!p.card?.showAll;
     const shown = showAll ? open : open.slice(0, 3);
@@ -83,14 +79,17 @@ export function ProjectCards({ projects, tasks, groups, query, sort, onSortCusto
     const isPinned = !!p.card?.pinned;
     const { done, total } = taskCounts(p.id, tasks);
     const size = cols === 1 ? undefined : p.card?.size;
+    const picked = !!select?.ids.has(p.id);
     return (
-      <article key={p.id} className={`project-card${size ? ` size-${size}` : ""}${folded ? " folded" : ""}${archived ? " archived" : ""}${over === p.id && drag !== p.id ? " over" : ""}${drag === p.id ? " dragging" : ""}`}
-        style={{ borderTopColor: p.color }} draggable={canDrag} aria-label={p.name}
+      <article key={p.id} className={`project-card${size ? ` size-${size}` : ""}${folded ? " folded" : ""}${archived ? " archived" : ""}${over === p.id && drag !== p.id ? " over" : ""}${drag === p.id ? " dragging" : ""}${select ? " selectable" : ""}${picked ? " selected" : ""}`}
+        onClick={select ? (e) => { if (isBareClick(e.target)) select.toggle(p.id); } : undefined}
+        style={{ borderTopColor: p.color }} draggable={canDrag} aria-label={p.name} title={canDrag ? "Drag to move" : undefined}
         onDragStart={(e) => { setDrag(p.id); e.dataTransfer.effectAllowed = "move"; }}
         onDragEnd={endDrag}
         onDragOver={(e) => { if (drag) { e.preventDefault(); e.stopPropagation(); setOver(p.id); } }}
-        onDrop={(e) => { e.preventDefault(); e.stopPropagation(); if (drag && drag !== p.id) store.set("projects", (ps) => moveProjectToCard(ps, drag, p.id)); endDrag(); }}>
+        onDrop={(e) => { e.preventDefault(); e.stopPropagation(); if (drag && drag !== p.id) store.set("projects", (ps) => moveProject(ps, drag, p.id)); endDrag(); }}>
         <div className="card-head">
+          {select && <input type="checkbox" className="select-box" checked={picked} onChange={() => select.toggle(p.id)} aria-label={`Select ${p.name}`} />}
           {canDrag && <Icon name="GripVertical" size={14} className="muted" aria-hidden />}
           <button className="icon-btn sm" aria-expanded={!folded} aria-label={folded ? `Expand ${p.name}` : `Collapse ${p.name}`} onClick={() => layout(p.id, { collapsed: !folded })}>
             <Icon name={folded ? "ChevronRight" : "ChevronDown"} size={14} />
@@ -110,17 +109,6 @@ export function ProjectCards({ projects, tasks, groups, query, sort, onSortCusto
                   <button role="menuitem" disabled={i === list.length - 1} onClick={() => { store.set("projects", (ps) => nudgeProject(ps, list, p.id, 1)); setMenuId(null); }}><Icon name="ArrowRight" size={14} />Move later</button>
                 </>
               : <button role="menuitem" onClick={() => { onSortCustom(); setMenuId(null); }}><Icon name="GripVertical" size={14} />Arrange by hand…</button>}
-            {(otherGroups.length > 0 || p.groupId) && <div className="card-menu-label">Move to group</div>}
-            {otherGroups.map((g) => (
-              <button key={g.id} role="menuitem" onClick={() => { store.set("projects", (ps) => setProjectGroup(ps, p.id, g.id)); setMenuId(null); }}><Icon name="FolderOpen" size={14} />{g.name}</button>
-            ))}
-            {p.groupId && <button role="menuitem" onClick={() => { store.set("projects", (ps) => setProjectGroup(ps, p.id, undefined)); setMenuId(null); }}><Icon name="FolderOpen" size={14} />Ungrouped</button>}
-            <button role="menuitem" onClick={() => {
-              const id = uid("g");
-              setGroups((g) => addGroup(g, "New group", id));
-              store.set("projects", (ps) => setProjectGroup(ps, p.id, id));
-              setRenaming(id); setMenuId(null);
-            }}><Icon name="FolderPlus" size={14} />New group with this…</button>
             <div className="card-menu-sep" />
             {archived
               ? <button role="menuitem" onClick={() => { projectActions.unarchive(p.id); setMenuId(null); }}><Icon name="Archive" size={14} />Unarchive</button>
@@ -144,7 +132,7 @@ export function ProjectCards({ projects, tasks, groups, query, sort, onSortCusto
             : <p className="tiny muted card-empty">No open tasks.</p>}
           {!showAll && open.length > 3 && <button className="list-more" onClick={() => layout(p.id, { showAll: true })}>+ {open.length - 3} more</button>}
           {top3 && p.card?.showAll && open.length > 3 && <button className="list-more" onClick={() => layout(p.id, { showAll: false })}>Show top 3</button>}
-          <QuickAddTask contexts={false} placeholder={`Add a task to ${p.name}`} className="card-add" onAdd={(title) => addTask(p.id, title)} />
+          <QuickAddTask contexts={false} placeholder={`Add a task to ${p.name}`} className="card-add" onAdd={(t) => addTask(p.id, t)} />
           {!minimal && total > 0 && <div className="card-progress" title={`${done} of ${total} tasks done`}><Bar value={done / total} color={p.color} /></div>}
         </>}
         {confirmId === p.id && <DeleteConfirm project={p} tasks={tasks} onCancel={() => setConfirmId(null)} onDone={() => setConfirmId(null)} />}
@@ -159,9 +147,11 @@ export function ProjectCards({ projects, tasks, groups, query, sort, onSortCusto
           <b className="small">Edit layout</b>
           <Seg label="Columns" value={String(cols ?? 0)} onChange={(v) => setSettings({ projectColumns: v === "0" ? undefined : Number(v) })}
             items={[{ id: "0", label: "Auto" }, { id: "1", label: "1" }, { id: "2", label: "2" }, { id: "3", label: "3" }, { id: "4", label: "4" }]} />
+          <Seg label="Board width" value={settings.mindDumpCollapsed ? "full" : "narrow"} onChange={(v) => setSettings({ mindDumpCollapsed: v === "full" || undefined })}
+            items={[{ id: "narrow", label: "Narrow + Tasks column" }, { id: "full", label: "Full width" }]} />
           <Seg label="Tasks per card" value={top3 ? "top3" : "all"} onChange={(v) => setSettings({ projectCardTop3: v === "top3" || undefined })}
             items={[{ id: "all", label: "All tasks" }, { id: "top3", label: "Top 3" }]} />
-          <span className="tiny muted grow">Drag cards by the grip to move them; set each card's size or pin it.</span>
+          <span className="tiny muted grow">Drag cards to move them; set each card's size or pin it.</span>
           {confirmReset
             ? <>
                 <span className="small">Reset every card's size, pin and fold, and the columns?</span>
@@ -176,7 +166,10 @@ export function ProjectCards({ projects, tasks, groups, query, sort, onSortCusto
           <button className="btn btn-sm btn-primary" onClick={() => { setConfirmReset(false); onDoneLayout?.(); }}>Done</button>
         </div>
       )}
-      {searching && !sections.length && !pinned.length && <Empty>No matching projects.</Empty>}
+      {/* Board on the left, My Tasks column on the right (fold it, or pick "Full width", to give the board the room). */}
+      <div className="rlog-layout project-board-layout">
+      <div className="rlog-main">
+      {searching && !rest.length && !pinned.length && <Empty>No matching projects.</Empty>}
       {pinned.length > 0 && (
         <section className="project-group pinned-group" aria-label="Pinned">
           <div className="group-head">
@@ -188,79 +181,20 @@ export function ProjectCards({ projects, tasks, groups, query, sort, onSortCusto
           <div className={gridClass} style={gridStyle}>{pinned.map((p, i) => renderCard(p, i, pinned))}</div>
         </section>
       )}
-      <div className="project-groups">
-        {sections.map(({ group, projects: list }) => {
-          const key = group?.id ?? "ungrouped";
-          const gi = group ? ordered.findIndex((g) => g.id === group.id) : -1;
-          const collapsed = (group ? !!group.collapsed : !!settings.ungroupedCollapsed) && !searching;
-          const showHead = groups.length > 0;
-          return (
-            <section key={key} className={`project-group${over === `group:${key}` ? " over" : ""}`} aria-label={group?.name ?? "Ungrouped"}
-              onDragOver={(e) => { if (drag || (dragGroup && dragGroup !== group?.id)) { e.preventDefault(); setOver(`group:${key}`); } }}
-              onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(null); }}
-              onDrop={(e) => {
-                e.preventDefault();
-                if (drag) store.set("projects", (ps) => setProjectGroup(ps, drag, group?.id));
-                else if (dragGroup) setGroups((g) => placeGroup(g, dragGroup, group?.id));
-                endDrag();
-              }}>
-              {showHead && (
-                <div className="group-head" draggable={!!group && renaming !== group.id && !searching}
-                  onDragStart={(e) => { if (!group) return; e.dataTransfer.effectAllowed = "move"; setDragGroup(group.id); }} onDragEnd={endDrag}
-                  title={group ? "Drag to reorder groups" : undefined}>
-                  {group ? <span className="group-grip" aria-hidden="true"><Icon name="GripVertical" size={14} /></span> : <span className="group-grip" />}
-                  <button className="icon-btn sm" aria-label={collapsed ? `Expand ${group?.name ?? "Ungrouped"}` : `Collapse ${group?.name ?? "Ungrouped"}`} aria-expanded={!collapsed}
-                    onClick={() => group
-                      ? setGroups((g) => g.map((x) => (x.id === group.id ? { ...x, collapsed: !x.collapsed } : x)))
-                      : setSettings({ ungroupedCollapsed: !settings.ungroupedCollapsed })}>
-                    <Icon name={collapsed ? "ChevronRight" : "ChevronDown"} size={14} />
-                  </button>
-                  {group && renaming === group.id
-                    ? <input className="input group-name-input" autoFocus defaultValue={group.name} aria-label="Group name" maxLength={80}
-                        onFocus={(e) => e.currentTarget.select()}
-                        onBlur={(e) => { setGroups((g) => renameGroup(g, group.id, e.currentTarget.value)); setRenaming(null); }}
-                        onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") { e.currentTarget.value = group.name; e.currentTarget.blur(); } }} />
-                    : <h3 className="group-name" onDoubleClick={() => group && setRenaming(group.id)} title={group ? "Double-click to rename" : undefined}>{group?.name ?? "Ungrouped"}</h3>}
-                  <span className="tiny muted">{list.length}</span>
-                  <span className="spacer" />
-                  {group && (
-                    <span className="group-actions">
-                      <button className="icon-btn sm" aria-label={`Move ${group.name} up`} title="Move group up" disabled={gi <= 0} onClick={() => setGroups((g) => moveGroup(g, group.id, -1))}><Icon name="ArrowUp" size={14} /></button>
-                      <button className="icon-btn sm" aria-label={`Move ${group.name} down`} title="Move group down" disabled={gi >= ordered.length - 1} onClick={() => setGroups((g) => moveGroup(g, group.id, 1))}><Icon name="ArrowDown" size={14} /></button>
-                      <button className="icon-btn sm" aria-label={`Rename ${group.name}`} title="Rename group" onClick={() => setRenaming(group.id)}><Icon name="Pencil" size={13} /></button>
-                      <button className="icon-btn sm" aria-label={`Delete group ${group.name}`} title="Delete group (keeps its projects)" onClick={() => setConfirmGroup(group.id)}><Icon name="Trash2" size={13} /></button>
-                    </span>
-                  )}
-                </div>
-              )}
-              {group && confirmGroup === group.id && (
-                <div className="confirm-strip" role="alert" style={{ marginBottom: 8 }}>
-                  <span className="grow">Delete the group “{group.name}”? Its {list.length} project{list.length === 1 ? "" : "s"} will move to Ungrouped; nothing else is deleted.</span>
-                  <button className="btn" onClick={() => setConfirmGroup(null)} autoFocus>Cancel</button>
-                  <button className="btn btn-danger" onClick={() => {
-                    const r = deleteGroup(store.get("projectGroups"), store.get("projects"), group.id);
-                    store.set("projects", () => r.projects);
-                    setGroups(() => r.groups);
-                    setConfirmGroup(null);
-                  }}>Delete group</button>
-                </div>
-              )}
-              {!collapsed && (list.length
-                ? (
-                  <div className={gridClass} style={gridStyle}>{list.map((p, i) => renderCard(p, i, list))}</div>
-                )
-                : <div className="group-empty tiny muted">{custom ? "Drag projects here, or use ⋯ → Move to group." : "No projects in this group. Use ⋯ → Move to group."}</div>)}
-            </section>
-          );
-        })}
+      {rest.length > 0 && <div className={gridClass} style={gridStyle}>{rest.map((p, i) => renderCard(p, i, rest))}</div>}
       </div>
-      {!searching && <button className="btn btn-ghost add-group" onClick={newGroup}><Icon name="FolderPlus" size={14} />New group</button>}
+      <MindDumpPanel />
+      </div>
       {open && <QuickEdit key={open.id} project={open} tasks={tasks} onClose={() => setOpenId(null)} />}
     </>
   );
 }
 
-function CardMenu({ open, onToggle, label, children }: { open: boolean; onToggle: (v: boolean) => void; label: string; children: React.ReactNode }) {
+/** Small popup menu; `trigger` replaces the default "…" icon button content. */
+export function CardMenu({ open, onToggle, label, children, trigger, triggerClass = "icon-btn", align = "right" }: {
+  open: boolean; onToggle: (v: boolean) => void; label: string; children: React.ReactNode;
+  trigger?: React.ReactNode; triggerClass?: string; align?: "left" | "right";
+}) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -270,8 +204,10 @@ function CardMenu({ open, onToggle, label, children }: { open: boolean; onToggle
   }, [open, onToggle]);
   return (
     <div className="card-menu-wrap" ref={ref} onKeyDown={(e) => { if (e.key === "Escape") onToggle(false); }}>
-      <button className="icon-btn" aria-label={label} aria-haspopup="menu" aria-expanded={open} onClick={() => onToggle(!open)}><Icon name="MoreHorizontal" size={16} /></button>
-      {open && <div className="card-menu" role="menu">{children}</div>}
+      <button className={triggerClass} aria-label={trigger ? undefined : label} title={trigger ? label : undefined} aria-haspopup="menu" aria-expanded={open} onClick={() => onToggle(!open)}>
+        {trigger ?? <Icon name="MoreHorizontal" size={16} />}
+      </button>
+      {open && <div className={`card-menu${align === "left" ? " left" : ""}`} role="menu">{children}</div>}
     </div>
   );
 }

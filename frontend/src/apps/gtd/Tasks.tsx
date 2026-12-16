@@ -1,16 +1,23 @@
 import { useState } from "react";
+import { RouteTabs, WORK_TABS } from "../../components/RouteTabs";
 import { useSearchParams } from "react-router-dom";
 import { Icon } from "../../components/Icon";
 import { TaskRow, updateTask } from "../../components/TaskRow";
 import { TaskEditor } from "../../components/TaskEditor";
-import { DueBadge, Empty, PageHead, Panel, Tabs } from "../../components/ui";
-import { daysUntil, relativeLabel, uid } from "../../core/dates";
+import { DueBadge, Empty, Panel } from "../../components/ui";
+import { ReorderableTaskList } from "../../components/ReorderableTaskList";
+import { MindDumpPanel } from "../projects/MindDumpPanel";
+import { daysUntil, relativeLabel } from "../../core/dates";
+import { TaskComposer } from "../../components/TaskComposer";
+import { taskDay } from "../../core/calendar";
+import { Upcoming } from "./Upcoming";
+import { Link } from "react-router-dom";
 import { store, useCollection } from "../../core/store";
 import type { Energy, Task } from "../../core/types";
 import { CONTEXTS } from "./Inbox";
-import { parseContext } from "../../core/contexts";
+import { outsideProjects } from "../../core/taskScope";
 
-type View = "next" | "engage" | "important" | "waiting" | "scheduled" | "deadlines" | "someday" | "reference" | "done";
+type View = "next" | "upcoming" | "engage" | "important" | "waiting" | "scheduled" | "deadlines" | "someday" | "reference" | "done";
 
 /** Engage: rank next actions by fit (context, time, energy) and urgency. Pure, testable. */
 export function rankForEngage(tasks: Task[], f: { context: string; minutes: number; energy: Energy }): { task: Task; score: number; why: string[] }[] {
@@ -37,43 +44,77 @@ export function rankForEngage(tasks: Task[], f: { context: string; minutes: numb
     .sort((a, b) => b.score - a.score);
 }
 
+/** One Google-Tasks-style list: "Add a task" on top, drag to reorder, completed tasks folded underneath. */
+function TodoList({ title, open, done, showProject, extra }: {
+  title: string; open: Task[]; done: Task[]; showProject: boolean;
+  /** Set on every task added to this list. */
+  extra?: Partial<Task>;
+}) {
+  const [adding, setAdding] = useState(false);
+  const [showDone, setShowDone] = useState(false);
+  return (
+    <section className="gtasks-list" aria-label={title}>
+      <h2 className="gtasks-title">{title}</h2>
+      {adding
+        ? <TaskComposer label={`Add a task to ${title}`} extra={extra} onAdd={(t) => store.set("tasks", (ts) => [t, ...ts])} onClose={() => setAdding(false)} />
+        : <button className="gtasks-add" onClick={() => setAdding(true)}><Icon name="Plus" size={16} />Add a task</button>}
+      {open.length
+        ? <ReorderableTaskList tasks={open} showProject={showProject} />
+        : !adding && <p className="gtasks-empty">All tasks complete. Nice work!</p>}
+      {done.length > 0 && (
+        <div className="gtasks-done">
+          <button className="gtasks-done-toggle" aria-expanded={showDone} onClick={() => setShowDone((v) => !v)}>
+            <Icon name={showDone ? "ChevronDown" : "ChevronRight"} size={14} />Completed ({done.length})
+          </button>
+          {showDone && <ul className="list">{done.slice(0, 50).map((t) => <TaskRow key={t.id} task={t} showProject={showProject} />)}</ul>}
+        </div>
+      )}
+    </section>
+  );
+}
+
+const MORE_VIEWS: { id: View; label: string; icon: string }[] = [
+  { id: "engage", label: "What next?", icon: "Compass" },
+  { id: "waiting", label: "Waiting for", icon: "Hourglass" },
+  { id: "deadlines", label: "Deadlines", icon: "Flag" },
+  { id: "scheduled", label: "Scheduled", icon: "CalendarDays" },
+  { id: "someday", label: "Someday / maybe", icon: "Sparkles" },
+  { id: "reference", label: "Reference", icon: "Library" },
+];
+
 export default function Tasks() {
   const [tasks] = useCollection("tasks");
   const [projects] = useCollection("projects");
   const [params, setParams] = useSearchParams();
-  const view = (params.get("view") as View) || "next";
-  const setView = (v: View) => setParams({ view: v });
+  const view = params.get("view") || "next";
+  const setView = (v: string) => setParams({ view: v });
   const [engage, setEngage] = useState({ context: "any", minutes: 60, energy: "medium" as Energy });
-  const [newTitle, setNewTitle] = useState("");
   const [editTask, setEditTask] = useState<Task | null>(null);
+  const [moreOpen, setMoreOpen] = useState(MORE_VIEWS.some((m) => m.id === view));
 
   const by = (s: Task["status"]) => tasks.filter((t) => t.status === s);
   const next = by("next");
-  const counts = {
-    next: next.length, important: tasks.filter((t) => t.important && t.status === "next").length, waiting: by("waiting").length,
-    scheduled: by("scheduled").length, someday: by("someday").length, reference: by("reference").length, done: by("done").length,
+  const mine = outsideProjects(next, projects);
+  const done = by("done").sort((a, b) => (b.completedAt ?? "").localeCompare(a.completedAt ?? ""));
+  const counts: Record<string, number> = {
+    waiting: by("waiting").length, scheduled: by("scheduled").length, someday: by("someday").length, reference: by("reference").length,
     deadlines: tasks.filter((t) => t.due && !["done", "trash"].includes(t.status)).length,
   };
-
-  const addNext = () => {
-    const { title, context } = parseContext(newTitle);
-    if (!title) return;
-    store.set("tasks", (ts) => [{ id: uid("t"), title, status: "next", createdAt: new Date().toISOString(), source: "user", ...(context ? { context } : {}) }, ...ts]);
-    setNewTitle("");
-  };
+  const inbox = by("inbox").length;
+  const dated = tasks.filter((t) => ["inbox", "next", "waiting", "scheduled"].includes(t.status) && (taskDay(t) || t.due)).length;
 
   let body: React.ReactNode;
   if (view === "next") {
-    const groups = CONTEXTS.map((c) => ({ c, items: next.filter((t) => (t.context ?? "@anywhere") === c) })).filter((g) => g.items.length);
-    body = (
-      <div className="grid cols-2">
-        {groups.map((g) => (
-          <Panel key={g.c} title={<>{g.c} <span className="muted small">{g.items.length}</span></>} icon="Tag" flush>
-            <ul className="list">{g.items.map((t) => <TaskRow key={t.id} task={t} />)}</ul>
-          </Panel>
-        ))}
-      </div>
-    );
+    body = <TodoList title="My Tasks" open={mine} done={outsideProjects(done, projects)} showProject={false} />;
+  } else if (view === "upcoming") {
+    body = <Upcoming />;
+  } else if (view === "important") {
+    body = <TodoList title="Starred" open={mine.filter((t) => t.important)} done={outsideProjects(done, projects).filter((t) => t.important)} showProject={false} extra={{ important: true }} />;
+  } else if (view.startsWith("project:")) {
+    const p = projects.find((x) => `project:${x.id}` === view);
+    body = p
+      ? <TodoList title={p.name} open={next.filter((t) => t.projectId === p.id)} done={done.filter((t) => t.projectId === p.id)} showProject={false} extra={{ projectId: p.id }} />
+      : <Empty>That list no longer exists.</Empty>;
   } else if (view === "engage") {
     const ranked = rankForEngage(tasks, engage);
     body = (
@@ -110,8 +151,6 @@ export default function Tasks() {
   } else if (view === "deadlines") {
     const items = tasks.filter((t) => t.due && !["done", "trash"].includes(t.status)).sort((a, b) => a.due!.localeCompare(b.due!));
     body = <Panel title="Hard deadlines" icon="Flag" flush><ul className="list">{items.map((t) => <TaskRow key={t.id} task={t} />)}</ul></Panel>;
-  } else if (view === "important") {
-    body = <Panel title="Important (decisions, reminders, goals)" icon="Star" flush><ul className="list">{tasks.filter((t) => t.important && t.status !== "trash").map((t) => <TaskRow key={t.id} task={t} />)}</ul></Panel>;
   } else if (view === "waiting") {
     body = (
       <Panel title="Waiting for" icon="Hourglass" flush>
@@ -129,7 +168,7 @@ export default function Tasks() {
       </Panel>
     );
   } else {
-    const status = view as Task["status"];
+    const status = (view === "done" ? "done" : view) as Task["status"];
     const items = by(status).sort((a, b) => (b.completedAt ?? "").localeCompare(a.completedAt ?? ""));
     body = (
       <Panel title={{ scheduled: "Scheduled / deferred", someday: "Someday / maybe", reference: "Reference", done: "Completed" }[status as string] ?? status} icon="List" flush>
@@ -147,22 +186,29 @@ export default function Tasks() {
     );
   }
 
+  const navItem = (id: string, label: React.ReactNode, icon: string, count?: number) => (
+    <button key={id} className={`gtasks-nav-item${view === id ? " active" : ""}`} aria-current={view === id ? "page" : undefined} onClick={() => setView(id)}>
+      <Icon name={icon} size={15} /><span className="grow truncate">{label}</span>{count ? <span className="gtasks-count">{count}</span> : null}
+    </button>
+  );
+
   return (
-    <div className="page">
-      <PageHead title="Tasks" icon="ListChecks" sub="Getting Things Done lists. Habits live separately; projects link to their next actions."
-        actions={<div className="row"><input className="input" style={{ width: 280 }} placeholder="New next action… (add @calls etc.)" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addNext()} aria-label="New next action" /><button className="btn btn-primary" onClick={addNext}><Icon name="Plus" size={14} />Add</button></div>} />
-      <Tabs value={view} onChange={setView} items={[
-        { id: "next", label: "Next actions", count: counts.next },
-        { id: "engage", label: <><Icon name="Compass" size={13} />Engage</> },
-        { id: "important", label: "Important", count: counts.important },
-        { id: "waiting", label: "Waiting for", count: counts.waiting },
-        { id: "deadlines", label: "Deadlines", count: counts.deadlines },
-        { id: "scheduled", label: "Scheduled", count: counts.scheduled },
-        { id: "someday", label: "Someday/maybe", count: counts.someday },
-        { id: "reference", label: "Reference", count: counts.reference },
-        { id: "done", label: "Done", count: counts.done },
-      ]} />
-      {body}
+    <div className="page tasks-page">
+      <RouteTabs tabs={WORK_TABS} />
+      <div className="gtasks">
+        <nav className="gtasks-nav" aria-label="Task lists">
+          {navItem("next", "My tasks", "CheckCircle2", mine.length)}
+          {navItem("upcoming", "Upcoming", "CalendarDays", dated)}
+          {navItem("important", "Starred", "Star", mine.filter((t) => t.important).length)}
+          {inbox > 0 && <Link className="gtasks-nav-item" to="/inbox"><Icon name="Inbox" size={15} /><span className="grow truncate">Inbox</span><span className="gtasks-count">{inbox}</span></Link>}
+          <button className="gtasks-nav-label gtasks-nav-more" aria-expanded={moreOpen} onClick={() => setMoreOpen((v) => !v)}>
+            <Icon name={moreOpen ? "ChevronDown" : "ChevronRight"} size={12} />More
+          </button>
+          {moreOpen && MORE_VIEWS.map((m) => navItem(m.id, m.label, m.icon, counts[m.id]))}
+        </nav>
+        <div className="gtasks-main">{body}</div>
+        <MindDumpPanel noteOnly />
+      </div>
       {editTask && <TaskEditor task={editTask} onClose={() => setEditTask(null)} />}
     </div>
   );

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Icon } from "../../components/Icon";
 import { LifecycleLegend, PageHead, Seg } from "../../components/ui";
 import { checkAppHealth, useBackend } from "../../core/backend";
@@ -158,13 +158,14 @@ export default function Launcher() {
 
   return (
     <div className="page">
-      <PageHead title="Application Launcher" icon="LayoutGrid"
+      <PageHead title="Manage apps" icon="LayoutGrid"
         sub={<>{apps.length} applications · {apps.filter((a) => a.favorite).length} favorites · {unconfigured ? <span style={{ color: "var(--amber)" }}>{unconfigured} need a URL</span> : "all configured"} · every app is voice-addressable</>}
         actions={<>
           <label className="btn" title="Import launcher JSON"><Icon name="Upload" size={14} />Import<input type="file" accept="application/json" hidden onChange={(e) => e.target.files?.[0] && importJson(e.target.files[0])} /></label>
           <button className="btn" onClick={exportJson}><Icon name="Download" size={14} />Export</button>
           <button className={`btn ${editMode ? "btn-primary" : ""}`} onClick={() => setEditMode((v) => !v)} aria-pressed={editMode}><Icon name="Pencil" size={14} />{editMode ? "Done editing" : "Edit mode"}</button>
           <button className="btn btn-primary" onClick={() => setEditing(newApp())}><Icon name="Plus" size={14} />Add application</button>
+          <Link className="btn" to="/launcher"><Icon name="Check" size={14} />Done</Link>
         </>} />
 
       <div className="row wrap" style={{ marginBottom: 12, gap: 8 }}>

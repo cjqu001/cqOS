@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { Icon } from "../../components/Icon";
-import { HabitWidget, LiveCell, streak, toggleHabit, useHabitEditor } from "../../components/HabitWidget";
+import { LiveCell, toggleHabit, useHabitEditor } from "../../components/HabitWidget";
 import { MockBanner, PageHead, Panel, SourceBadge } from "../../components/ui";
 import { useHabitFeed } from "../../core/habitFeed";
 import { isoDate, lastNDays, parseDate } from "../../core/dates";
@@ -18,6 +18,11 @@ export function EmbeddedApp({ url, title, height = 640 }: { url: string; title: 
   );
 }
 
+/** One capital letter for the day of the week: M T W T F S S. */
+export function weekdayLetter(iso: string): string {
+  return "SMTWTFS"[parseDate(iso).getDay()];
+}
+
 export function Habits() {
   const feed = useHabitFeed();
   const live = feed.state === "live";
@@ -31,15 +36,18 @@ export function Habits() {
     <div className="page">
       <PageHead title="Habits" icon="CheckCircle2" sub="Priority 1 on your dashboard. Recurring habits are kept separate from GTD tasks."
         actions={<>{app?.url && <a className="btn" href={app.url} target="_blank" rel="noreferrer"><Icon name="ExternalLink" size={14} />Open Habit Tracker</a>}<Link className="btn" to="/launcher?configure=habits"><Icon name="Settings" size={14} />Configure integration</Link></>} />
-      {(live || !(app?.url && app.embed)) && (
-        <>
+      {/* The tracker itself is not embedded here; "Open Habit Tracker" (top right) opens it. */}
           {!live && feed.state !== "loading" && <div style={{ marginBottom: 12 }}><MockBanner>{feed.state === "unavailable" ? `${feed.error}. Showing synthetic habits you can tick until it’s reachable.` : "Mock adapter — your existing Habit Tracker isn’t connected yet. Set its URL in the Launcher and run the CQ OS backend; until then these are synthetic habits you can tick."}</MockBanner></div>}
-          <div className="grid main-side" style={{ marginBottom: 12 }}>
+          {/* One grid only: the old "This week" panel repeated the same habits. */}
+          <div style={{ marginBottom: 12 }}>
             <Panel title="Last 4 weeks" icon="Activity" actions={<SourceBadge source={live ? "live" : "mock"} />}
               footer={live ? <>Live from your Habit Tracker · profile <Link to="/settings?tab=integrations">{feed.profile}</Link> · numbers are daily totals · – = marked missed · click a square to log, mark missed or clear</> : undefined}>
               <div style={{ overflowX: "auto" }}>
                 <table style={{ borderCollapse: "separate", borderSpacing: 3 }}>
-                  <thead><tr><th />{days.map((d) => <th key={d} className="tiny muted" style={{ fontWeight: d === today ? 700 : 500, width: 22 }}>{parseDate(d).getDate()}</th>)}<th className="tiny muted">Streak</th></tr></thead>
+                  <thead>
+                    <tr><th />{days.map((d) => <th key={d} className="tiny muted habit-wd" style={{ fontWeight: d === today ? 700 : 500, width: 22 }} title={parseDate(d).toLocaleDateString(undefined, { weekday: "long" })}>{weekdayLetter(d)}</th>)}</tr>
+                    <tr><th />{days.map((d) => <th key={d} className="tiny muted" style={{ fontWeight: d === today ? 700 : 500, width: 22 }}>{parseDate(d).getDate()}</th>)}</tr>
+                  </thead>
                   <tbody>
                     {habits.map((h) => (
                       <tr key={h.id}>
@@ -47,19 +55,14 @@ export function Habits() {
                         {days.map((d) => (
                           <td key={d}>{live ? <LiveCell h={h} d={d} today={today} size={20} onEdit={editor.open} /> : <button className={`habit-cell ${h.log[d] ? "on" : ""} ${d === today ? "today" : ""}`} style={{ width: 20, height: 20 }} onClick={() => toggleHabit(h.id, d)} aria-label={`${h.name} ${d}`} aria-pressed={!!h.log[d]}><Icon name="Check" size={10} strokeWidth={3} /></button>}</td>
                         ))}
-                        <td className="num small" style={{ paddingLeft: 8, fontWeight: 600 }}>{streak(h)}d</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
             </Panel>
-            <Panel title="This week" icon="CheckCircle2"><HabitWidget habits={habits} live={live} /></Panel>
             {editor.node}
           </div>
-        </>
-      )}
-      {app?.url && app.embed && <EmbeddedApp url={app.url} title="Habit Tracker" />}
       <div className="grid cols-3" style={{ marginTop: 12 }}>
         <Panel title="Integration plan" icon="Link2">
           <ol className="small dim" style={{ margin: 0, paddingLeft: 18, lineHeight: 1.7 }}>

@@ -104,6 +104,20 @@ export function deleteProject(projects: Project[], tasks: Task[], id: string): {
   };
 }
 
+/** Remove several projects at once (multi-select); their tasks go to Trash. */
+export function deleteProjects(projects: Project[], tasks: Task[], ids: Iterable<string>): { projects: Project[]; tasks: Task[] } {
+  const gone = new Set(ids);
+  return {
+    projects: projects.filter((p) => !gone.has(p.id)),
+    tasks: tasks.map((t): Task => (t.projectId && gone.has(t.projectId) && t.status !== "trash" ? { ...t, status: "trash" } : t)),
+  };
+}
+
+/** Click on the bare card (not a button, link or field) toggles selection in select mode. */
+export function isBareClick(target: EventTarget | null): boolean {
+  return !(target instanceof Element && target.closest("button, a, input, label, select, textarea"));
+}
+
 /* ---------- ordering ---------- */
 
 export const PROJECT_SORTS: { id: ProjectSort; label: string }[] = [

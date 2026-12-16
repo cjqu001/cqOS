@@ -89,10 +89,24 @@ export interface Task {
   projectId?: string;
   waitingOn?: string;
   deferUntil?: string;
+  /** Day you plan to do it, "YYYY-MM-DD". Not a deadline (that is `due`). */
+  doOn?: string;
+  /** Start time on that day, "HH:MM" on the clock where you are; unset = any time that day. `minutes` is the length. */
+  doAt?: string;
+  /** Time zone `doAt` was set in (IANA, e.g. "America/New_York"), so a calendar places it right. */
+  zone?: string;
+  /** Repeats, as an iCalendar rule ("FREQ=WEEKLY;BYDAY=MO"); see core/repeat.ts. */
+  repeat?: string;
+  /** Repeating tasks: the id of the first task in the series. */
+  seriesId?: string;
   kind?: "thought" | "task" | "email" | "note" | "document" | "link" | "voice" | "photo" | "idea";
   createdAt: string;
   completedAt?: string;
   source: Source;
+  /** Sync bookkeeping, set by the store (core/taskMerge.ts): last edit, place in the list, last move. */
+  updatedAt?: string;
+  rank?: number;
+  rankedAt?: string;
 }
 
 /** A quick idea from the Ideas panel; it remembers the page it was written on. */
@@ -163,7 +177,7 @@ export interface CardLayout {
   size?: "wide" | "full";
   /** Shown in the Pinned section above the groups. */
   pinned?: boolean;
-  /** Folded to just the title. */
+  /** Folded to just the title: tasks hidden. */
   collapsed?: boolean;
   /** Show every task even when the board shows the top 3. */
   showAll?: boolean;
@@ -308,12 +322,14 @@ export interface Settings {
   theme: "system" | "light" | "dark";
   density: "compact" | "comfortable";
   sidebarCollapsed: boolean;
-  /** Sidebar pages shown on top, in order (unset = Today, Projects, Inbox, Knowledge, Apps). */
+  /** Sidebar pages shown on top, in order (unset = App Launcher, Projects, Knowledge Base). */
   sidebarPinned?: string[];
-  /** Sidebar pages hidden entirely (still reachable from search and voice). */
+  /** Sidebar pages hidden entirely (still reachable from search and voice; unset = navLayout DEFAULT_HIDDEN). */
   sidebarHidden?: string[];
   /** Sidebar "More" section unfolded. */
   sidebarMoreOpen?: boolean;
+  /** Pages that open one of the user's apps instead: route path -> app id in the registry (e.g. "/knowledge" -> a wiki). */
+  pageLinks?: Record<string, string>;
   contextPanel: boolean;
   voiceEngine: "auto" | "local-whisper" | "browser" | "text";
   voiceFeedback: boolean;
@@ -321,19 +337,33 @@ export interface Settings {
   weekStartsMonday: boolean;
   /** Habit Tracker profile to read (the tracker supports several people). */
   habitProfile?: string;
+  /** Chrome profiles whose Reading List feeds this CQ OS profile. Unset: all for the first profile, none for others. */
+  readingChromeProfiles?: string[];
   /** Monthly reading shown on the dashboard from the 1st of each month until opened. */
   monthlyReading?: MonthlyReading;
   /** Projects page: Ungrouped section folded away. */
   ungroupedCollapsed?: boolean;
+  /** Projects page: free-text Mind dump column beside the Reading List. */
+  mindDump?: string;
+  /** The old Tasks-list note as it was before its items moved into My Tasks. */
+  mindDumpBackup?: string;
+  /** Projects page: Mind dump column folded to a strip. */
+  mindDumpCollapsed?: boolean;
+  /** Today's 3 most important things (sticky note under Mind dump). Starts blank each new day. */
+  top3?: { date: string; items: string[]; done?: boolean[] };
   /** Projects board: fixed number of card columns (unset = as many as fit). */
   projectColumns?: number;
   /** Projects board: show only each card's first 3 tasks. */
   projectCardTop3?: boolean;
-  /** Projects page: the view it opens on and how projects are ordered. */
+  /** Projects page: the view it opens on (default "log") and how projects are ordered. */
+  projectsView?: string;
+  /** @deprecated Read before the rapid-log view became the default; ignored now. */
   projectView?: string;
   projectSort?: ProjectSort;
   /** Minimal Projects page: hide stats, toolbar and the side panel. */
   projectsMinimal?: boolean;
+  /** Apps set to “Current tab” open in this tab. Off (default): every app opens in a new tab. */
+  honorSameTab?: boolean;
   /** Project page: show only the first 3 next actions. */
   projectNextTop3?: boolean;
   /** Project page: collapse the "Linked across the ecosystem" panel. */
@@ -342,6 +372,8 @@ export interface Settings {
   googleCalendarEmbed?: string;
   /** Calendar page: the residency schedule (New Innovations) or Google's embedded calendar. */
   calendarView?: "residency" | "google";
+  /** Calendar page: residency block schedule unfolded under Google Calendar (folded by default). */
+  calendarResidencyOpen?: boolean;
 }
 
 /** A user-named section on the Projects page; groups are stacked by `order`. */

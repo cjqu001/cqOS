@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 import { mergeGroups } from "../core/backend";
 import { placeGroup } from "../apps/projects/util";
 import { moveApp } from "../apps/launcher/Launcher";
+import { opensInNewTab } from "../core/navLayout";
+import { providerName, senderName } from "../core/mail";
+import { addDumpItem, moveDumpLine, parseDump, serializeDump, stickyDate, todayTop3 } from "../apps/projects/MindDumpPanel";
+import { doneLabel, localStamp } from "../core/dates";
 import { validateUrl } from "../apps/launcher/AppEditor";
 import { rankForEngage } from "../apps/gtd/Tasks";
 import { applyTaskEdit, taskDraft } from "../components/TaskEditor";
@@ -24,7 +28,7 @@ import { rel } from "../core/dates";
 import type { Project, Task } from "../core/types";
 import { ROUTES } from "../core/commands";
 import { editIdea, filterIdeas, ideaToTask, newIdea, pageTitle, pruneEmpty } from "../core/ideas";
-import { DEFAULT_PINNED, RESET_NAV, movePinned, navLayout, pinnedPaths, placePinned, toggleHidden, togglePin } from "../core/navLayout";
+import { DEFAULT_HIDDEN, DEFAULT_PINNED, RESET_NAV, linkedApp, movePinned, navLayout, pinnedPaths, placePinned, toggleHidden, togglePin } from "../core/navLayout";
 
 describe("launcher", () => {
   it("reorders apps and renumbers order", () => {
@@ -443,37 +447,50 @@ describe("project board layout", () => {
 
 describe("sidebar layout", () => {
   const paths = (rs: { path: string }[]) => rs.map((r) => r.path);
-  it("defaults to Today, Projects, Inbox, Knowledge, Apps with the rest under More", () => {
+  it("defaults to Today, Projects, Knowledge, Apps, hides merged and retired pages, rest under More", () => {
     const l = navLayout(ROUTES, {});
     expect(paths(l.pinned)).toEqual(DEFAULT_PINNED);
-    expect(l.more.length).toBe(ROUTES.length - DEFAULT_PINNED.length);
-    expect(l.hidden).toEqual([]);
+    expect(l.more.length).toBe(ROUTES.length - DEFAULT_PINNED.length - DEFAULT_HIDDEN.length);
+    expect(new Set(paths(l.hidden))).toEqual(new Set(DEFAULT_HIDDEN));
+    expect(paths(l.more)).not.toContain("/zotero");
   });
   it("pins, reorders, hides and restores", () => {
-    let p = togglePin({}, "/tasks");
-    expect(pinnedPaths(p).at(-1)).toBe("/tasks");
-    p = movePinned(p, "/tasks", -1);
-    expect(pinnedPaths(p).slice(-2)).toEqual(["/tasks", "/launcher"]);
-    p = placePinned(p, "/tasks", "/");
-    expect(pinnedPaths(p)[0]).toBe("/tasks");
-    p = toggleHidden(p, "/tasks");
-    expect(pinnedPaths(p)).not.toContain("/tasks");
-    expect(paths(navLayout(ROUTES, p).hidden)).toEqual(["/tasks"]);
-    p = togglePin(p, "/tasks");
-    expect(p.sidebarHidden).toEqual([]);
+    let p = togglePin({}, "/calendar");
+    expect(pinnedPaths(p).at(-1)).toBe("/calendar");
+    p = movePinned(p, "/calendar", -1);
+    expect(pinnedPaths(p).slice(-2)).toEqual(["/calendar", "/knowledge"]);
+    p = placePinned(p, "/calendar", "/launcher");
+    expect(pinnedPaths(p)[0]).toBe("/calendar");
+    p = toggleHidden(p, "/calendar");
+    expect(pinnedPaths(p)).not.toContain("/calendar");
+    expect(paths(navLayout(ROUTES, p).hidden)).toContain("/calendar");
+    p = togglePin(p, "/calendar");
+    expect(p.sidebarHidden).toEqual(DEFAULT_HIDDEN);
+    p = toggleHidden(p, "/inbox");
+    expect(paths(navLayout(ROUTES, p).more)).toContain("/inbox");
     expect(navLayout(ROUTES, { ...p, ...RESET_NAV }).pinned.map((r) => r.path)).toEqual(DEFAULT_PINNED);
   });
   it("never hides Today or Settings", () => {
     expect(toggleHidden({}, "/settings")).toEqual({});
     expect(navLayout(ROUTES, { sidebarHidden: ["/settings"] }).more.some((r) => r.path === "/settings")).toBe(true);
   });
+  it("links a page to a registry app only when that app has a URL", () => {
+    const apps = [
+      { id: "wiki", url: "http://wiki.lan" },
+      { id: "empty", url: "" },
+    ] as unknown as Parameters<typeof linkedApp>[2];
+    expect(linkedApp("/knowledge", { "/knowledge": "wiki" }, apps)?.id).toBe("wiki");
+    expect(linkedApp("/knowledge", { "/knowledge": "empty" }, apps)).toBeUndefined();
+    expect(linkedApp("/knowledge", { "/knowledge": "gone" }, apps)).toBeUndefined();
+    expect(linkedApp("/knowledge", undefined, apps)).toBeUndefined();
+  });
 });
 
 describe("ideas", () => {
   const now = "2026-12-07T10:00:00.000Z";
   it("names the page an idea came from", () => {
-    expect(pageTitle("/projects/p1", ROUTES)).toBe("Projects");
-    expect(pageTitle("/", ROUTES)).toBe("Today");
+    expect(pageTitle("/projects/p1", ROUTES)).toBe("Projects/To-Dos");
+    expect(pageTitle("/today", ROUTES)).toBe("Today");
     expect(pageTitle("/nowhere", ROUTES)).toBe("/nowhere");
   });
   it("edits, prunes empty ones and searches newest first", () => {
@@ -536,5 +553,74 @@ describe("residency schedule", () => {
 
   it("is reachable by voice", () => {
     expect(interpret("show my residency schedule", buildCommands(DEFAULT_APPS))?.command.id).toBe("act:residency-schedule");
+  });
+});
+
+describe("opensInNewTab", () => {
+  it("opens every app in a new tab by default, even ones set to Current tab", () => {
+    expect(opensInNewTab({ openIn: "new" })).toBe(true);
+    expect(opensInNewTab({ openIn: "same" })).toBe(true);
+  });
+  it("honours Current tab only when the setting allows it", () => {
+    expect(opensInNewTab({ openIn: "same" }, true)).toBe(false);
+    expect(opensInNewTab({ openIn: "new" }, true)).toBe(true);
+  });
+});
+
+describe("Mind dump checklist", () => {
+  it("reads plain lines, bullets and task-list lines as checkbox items and keeps headings", () => {
+    const lines = parseDump("# Later\nplain line\n- bullet\n- [x] finished\n\n* [ ] open");
+    expect(lines).toEqual([
+      { kind: "heading", text: "Later", level: 1 },
+      { kind: "item", text: "plain line", done: false },
+      { kind: "item", text: "bullet", done: false },
+      { kind: "item", text: "finished", done: true },
+      { kind: "item", text: "open", done: false },
+    ]);
+    expect(serializeDump(lines)).toBe("# Later\n- [ ] plain line\n- [ ] bullet\n- [x] finished\n- [ ] open");
+    expect(parseDump(serializeDump(lines))).toEqual(lines);
+  });
+  it("adds new items on top (under a leading heading) and moves items", () => {
+    const lines = parseDump("# A\n- one\n- two");
+    expect(serializeDump(addDumpItem(lines, "new"))).toBe("# A\n- [ ] new\n- [ ] one\n- [ ] two");
+    expect(serializeDump(moveDumpLine(lines, 2, 1))).toBe("# A\n- [ ] two\n- [ ] one");
+    expect(moveDumpLine(lines, 5, 0)).toBe(lines);
+  });
+});
+
+describe("Top 3 sticky note", () => {
+  it("formats the date like Monday-Dec-14-2026", () => {
+    expect(stickyDate(new Date(2026, 11, 14, 9))).toBe("Monday-Dec-14-2026");
+  });
+  it("shows today's items and starts blank on a new day", () => {
+    const top3 = { date: "2026-12-14", items: ["Present case", "Call lab"], done: [true] };
+    expect(todayTop3(top3, "2026-12-14")).toEqual({ items: ["Present case", "Call lab", ""], done: [true, false, false] });
+    expect(todayTop3(top3, "2026-12-15")).toEqual({ items: ["", "", ""], done: [false, false, false] });
+  });
+});
+
+describe("live mail helpers", () => {
+  it("shows the sender's name and where Reply goes", () => {
+    expect(senderName("Dr. Lee <lee@example.org>")).toBe("Dr. Lee");
+    expect(senderName("\"Lab, Results\" <lab@x.org>")).toBe("Lab, Results");
+    expect(senderName("plain@x.org")).toBe("plain@x.org");
+    expect(providerName({ webLink: "https://mail.google.com/mail/u/0/#all/ff" })).toBe("Gmail");
+    expect(providerName({ webLink: "https://outlook.office365.com/owa/?ItemID=1" })).toBe("Outlook");
+  });
+});
+
+describe("done times", () => {
+  it("keeps the time a Mind dump item was ticked through the Markdown", () => {
+    const md = "- [x] call the lab (done 2026-12-14 15:42)\n- [ ] email Ben";
+    const lines = parseDump(md);
+    expect(lines[0]).toEqual({ kind: "item", text: "call the lab", done: true, doneAt: "2026-12-14 15:42" });
+    expect(serializeDump(lines)).toBe(md);
+  });
+
+  it("formats done stamps with the day and time", () => {
+    expect(localStamp(new Date(2026, 11, 14, 9, 5))).toBe("2026-12-14 09:05");
+    const label = doneLabel("2026-12-14 15:42");
+    expect(label).toMatch(/^Done Mon, Dec 14 · 3:42\sPM$/);
+    expect(doneLabel("nonsense")).toBe("");
   });
 });

@@ -110,7 +110,7 @@
     {
       "spoken": "Open my blog",
       "transcript": "Open my blog",
-      "expected": "nav:/blog",
+      "expected": "app:blog",
       "seconds": 0.45,
       "device": "cpu"
     },
@@ -152,7 +152,7 @@
     {
       "spoken": "Go home",
       "transcript": "Go home!",
-      "expected": "nav:/",
+      "expected": "nav:/launcher",
       "seconds": 0.47,
       "device": "cpu"
     },

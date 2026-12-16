@@ -3,13 +3,23 @@ import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { Icon } from "./Icon";
 import { Kbd } from "./ui";
 import { ROUTES, EDIT_SIDEBAR_EVENT, type RouteDef } from "../core/commands";
-import { ALWAYS_SHOWN, RESET_NAV, movePinned, navLayout, placePinned, toggleHidden, togglePin, type NavPrefs } from "../core/navLayout";
+import { ALWAYS_SHOWN, RESET_NAV, linkedApp, movePinned, navLayout, placePinned, toggleHidden, togglePin, type NavPrefs } from "../core/navLayout";
 import { useOS } from "../core/os";
-import { useCollection, useSettings } from "../core/store";
-import { useBackend } from "../core/backend";
-import { timeLabel } from "../core/dates";
+import { store, useCollection, useSettings } from "../core/store";
+import { useBackend, waitingChanges } from "../core/backend";
+import { usePhone } from "../core/usePhone";
+import { AddSheet } from "./AddSheet";
 import { searchAll } from "../core/search";
 import { IdeasPanel } from "./IdeasPanel";
+import { ProfileSwitcher, initials } from "./ProfileSwitcher";
+import { OWNER_ID } from "../core/profiles";
+import { outsideProjects } from "../core/taskScope";
+import { MindDumpPanel } from "../apps/projects/MindDumpPanel";
+
+/** Top-bar Ideas / Capture buttons: hidden until those boxes are reworked (see PROGRESS "Later"). */
+const SHOW_TOPBAR_CAPTURE = false;
+/** Top-bar row of pinned app icons: hidden (the App Launcher and Alt+1…9 cover it). */
+const SHOW_TOPBAR_DOCK = false;
 
 export function Shell({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useSettings();
@@ -45,25 +55,41 @@ export function Shell({ children }: { children: ReactNode }) {
       <CommandPalette />
       <QuickCapture />
       <IdeasPanel />
+      <MindDumpPopup />
       <VoiceHud />
       <Toasts />
     </div>
   );
 }
 
+/** The Tasks list (the Mind dump note), floating under the top bar; opened by its top-bar button, Alt+D, the palette or voice. */
+function MindDumpPopup() {
+  const os = useOS();
+  return os.dumpOpen ? <MindDumpPanel onClose={() => os.setDumpOpen(false)} /> : null;
+}
+
 function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
   const [tasks] = useCollection("tasks");
   const [emails] = useCollection("emails");
+  const [projects] = useCollection("projects");
+  const [apps] = useCollection("apps");
   const [settings, setSettings] = useSettings();
   const [editing, setEditing] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const [dragPath, setDragPath] = useState<string | null>(null);
   const counts: Record<string, number> = {
     "/inbox": tasks.filter((t) => t.status === "inbox").length,
-    "/tasks": tasks.filter((t) => t.status === "next").length,
+    "/tasks": outsideProjects(tasks.filter((t) => t.status === "next"), projects).length,
     "/email": emails.filter((e) => e.unread).length,
   };
+  const [profiles] = useCollection("profiles");
+  // Each person's own name in the corner: "CQ OS", "TQ OS".
+  const me = profiles.find((p) => p.id === store.profile);
+  const brandInitials = initials(me ?? { name: store.profile });
+  useEffect(() => { document.title = `${brandInitials} OS`; }, [brandInitials]);
   const layout = navLayout(ROUTES, settings);
+  // Alt+1…Alt+9 follow this on-screen order (see os.tsx).
+  const keyOf = new Map([...layout.pinned, ...layout.more].slice(0, 9).map((r, i) => [r.path, i + 1]));
   const moreOpen = editing || !!settings.sidebarMoreOpen;
   const save = (p: NavPrefs) => setSettings(p);
 
@@ -74,13 +100,27 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
     return () => window.removeEventListener(EDIT_SIDEBAR_EVENT, on);
   }, [collapsed, onToggle]);
 
-  const link = (r: RouteDef) => (
-    <NavLink key={r.path} to={r.path} end={r.path === "/"} className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`} title={collapsed ? r.title : undefined}>
+  const link = (r: RouteDef) => {
+    // A page linked to one of the user's apps opens that app instead (e.g. Knowledge Base -> a wiki).
+    const app = linkedApp(r.path, settings.pageLinks, apps);
+    if (app && !app.embed) return (
+      <a key={r.path} href={app.url} target="_blank" rel="noreferrer" className="nav-link" title={`${collapsed ? r.title : `Opens ${app.name}`}${keyOf.has(r.path) ? ` (Alt+${keyOf.get(r.path)})` : ""}`}>
+        <Icon name={r.icon} size={16} />
+        <span className="nav-label">{r.title}</span>
+        <Icon name="ExternalLink" size={12} className="nav-ext muted" />
+        {keyOf.has(r.path) && <span className="nav-key" aria-hidden="true">{keyOf.get(r.path)}</span>}
+      </a>
+    );
+    return (
+    <NavLink key={r.path} to={r.path} end={r.path === "/"} className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}
+      title={keyOf.has(r.path) ? `${r.title} (Alt+${keyOf.get(r.path)})` : collapsed ? r.title : undefined}>
       <Icon name={r.icon} size={16} />
       <span className="nav-label">{r.title}</span>
       {counts[r.path] ? <span className="count">{counts[r.path]}</span> : null}
+      {keyOf.has(r.path) && <span className="nav-key" aria-hidden="true">{keyOf.get(r.path)}</span>}
     </NavLink>
-  );
+    );
+  };
 
   const editRow = (r: RouteDef, kind: "pinned" | "more" | "hidden", i = 0, n = 0) => (
     <div
@@ -116,13 +156,13 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
 
   return (
     <aside className={`sidebar ${editing ? "editing" : ""}`} aria-label="Primary">
-      <div className="brand">
-        <div className="brand-mark" aria-hidden>CQ</div>
+      <Link to="/" className="brand" title="Home" aria-label={`${brandInitials} OS home`}>
+        <div className="brand-mark" aria-hidden style={store.profile === OWNER_ID ? undefined : { background: me?.color }}>{brandInitials}</div>
         <div className="brand-text">
-          <div className="brand-name">CQ OS</div>
+          <div className="brand-name">{brandInitials} OS</div>
           <div className="brand-sub">Personal operating system</div>
         </div>
-      </div>
+      </Link>
       <nav className="nav">
         <div className="nav-section">
           {editing && <div className="nav-section-title">Pinned</div>}
@@ -153,7 +193,7 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
             <button className="btn btn-sm" onClick={() => { save(RESET_NAV); setConfirmReset(false); }}>Restore</button>
             <button className="btn btn-sm btn-ghost" onClick={() => setConfirmReset(false)}>Cancel</button>
           </> : <>
-            <button className="btn btn-sm btn-ghost" onClick={() => setConfirmReset(true)} title="Today, Projects, Inbox, Knowledge, Apps"><Icon name="RotateCcw" size={13} />Restore defaults</button>
+            <button className="btn btn-sm btn-ghost" onClick={() => setConfirmReset(true)} title="App Launcher, Projects, Knowledge Base"><Icon name="RotateCcw" size={13} />Restore defaults</button>
             <button className="btn btn-sm btn-primary" onClick={() => { setEditing(false); setConfirmReset(false); }}>Done</button>
           </>}
         </div>
@@ -176,6 +216,8 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
   const [apps] = useCollection("apps");
   const [settings, setSettings] = useSettings();
   const backend = useBackend();
+  useCollection("tasks"); // keeps the unsent count current
+  const unsent = backend.checked && !backend.ok && !__CQ_DEMO__ ? waitingChanges() : 0;
   const pinned = useMemo(() => apps.filter((a) => a.pinned).sort((a, b) => a.order - b.order), [apps]);
   const dark = document.documentElement.dataset.theme === "dark";
   const v = os.voice;
@@ -187,6 +229,7 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
         <span>Search, open apps, run commands…</span>
         <Kbd k="Ctrl K" />
       </button>
+      {SHOW_TOPBAR_DOCK && <>
       <div className="dock-sep" />
       <nav className="dock" aria-label="Pinned applications">
         {pinned.map((a) => (
@@ -196,9 +239,16 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
         ))}
         <Link to="/launcher" className="dock-item" title="All applications" aria-label="All applications"><Icon name="LayoutGrid" size={17} /></Link>
       </nav>
+      </>}
       <div className="spacer" />
-      <button className={`btn btn-sm ${os.ideasOpen ? "on" : ""}`} onClick={() => os.setIdeasOpen((v) => !v)} aria-pressed={os.ideasOpen} title="Ideas (Alt+I)"><Icon name="Lightbulb" size={14} /><span className="nav-label">Ideas</span></button>
-      <button className="btn btn-sm hide-mobile" onClick={() => os.setCaptureOpen(true)} title="Quick capture (Alt+N)"><Icon name="Plus" size={14} /><span className="nav-label">Capture</span></button>
+      {/* Ideas and Capture buttons are hidden for now until their boxes are redesigned;
+          Alt+I / Alt+N, the palette and voice still open them. Flip SHOW_TOPBAR_CAPTURE to bring them back. */}
+      {SHOW_TOPBAR_CAPTURE && <>
+        <button className={`btn btn-sm ${os.ideasOpen ? "on" : ""}`} onClick={() => os.setIdeasOpen((v) => !v)} aria-pressed={os.ideasOpen} title="Ideas (Alt+I)"><Icon name="Lightbulb" size={14} /><span className="nav-label">Ideas</span></button>
+        <button className="btn btn-sm hide-mobile" onClick={() => os.setCaptureOpen(true)} title="Quick capture (Alt+N)"><Icon name="Plus" size={14} /><span className="nav-label">Capture</span></button>
+      </>}
+      <button className={`btn btn-sm tasks-btn ${os.dumpOpen ? "on" : ""}`} onClick={() => os.setDumpOpen((o) => !o)} aria-pressed={os.dumpOpen}
+        aria-label="Tasks list (Alt+D)" title="Tasks list (Alt+D)"><Icon name="ListChecks" size={14} /><span className="nav-label">Tasks</span></button>
       <button
         className={`mic-btn ${v.state}`}
         onClick={os.toggleVoice}
@@ -212,39 +262,20 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
       <span className="badge outline" title={backend.ok ? `Backend connected${backend.whisper ? " · local Whisper ready" : ""}` : __CQ_DEMO__ ? "Static demo — synthetic data, no backend" : "Backend offline — using local browser storage"}>
         <i className="dot" style={{ background: backend.ok ? "var(--green)" : __CQ_DEMO__ ? "var(--amber)" : "var(--slate)" }} />
         <span className="nav-label">{backend.ok ? "Local" : __CQ_DEMO__ ? "Demo" : "Offline"}</span>
+        {unsent > 0 && <span title="Saved on this device; sent when the computer is reachable">{unsent} unsent</span>}
       </span>
       <button className="icon-btn hide-mobile" onClick={() => setSettings({ theme: dark ? "light" : "dark" })} aria-label="Toggle theme" title="Toggle light/dark"><Icon name={dark ? "Sun" : "Moon"} size={16} /></button>
       <button className={`icon-btn hide-mobile ${settings.contextPanel ? "on" : ""}`} onClick={() => setSettings({ contextPanel: !settings.contextPanel })} aria-label="Toggle side panel" title="Toggle side panel"><Icon name={settings.contextPanel ? "PanelRightClose" : "PanelRightOpen"} size={16} /></button>
+      <ProfileSwitcher />
     </header>
   );
 }
 
 function ContextPanel() {
-  const [events] = useCollection("events");
   const [log] = useCollection("voiceLog");
   const os = useOS();
-  const today = new Date().toDateString();
-  const todays = events.filter((e) => new Date(e.start).toDateString() === today).sort((a, b) => a.start.localeCompare(b.start));
-  const now = Date.now();
   return (
     <aside className="context-panel" aria-label="Context panel">
-      <h3 className="row" style={{ marginBottom: 8 }}><Icon name="CalendarDays" size={14} className="muted" />Today’s agenda</h3>
-      <ul className="list" style={{ marginBottom: 16 }}>
-        {todays.map((e) => {
-          const past = new Date(e.end).getTime() < now;
-          const live = new Date(e.start).getTime() <= now && !past;
-          return (
-            <li key={e.id} className="row" style={{ padding: "5px 0", opacity: past ? 0.5 : 1, alignItems: "flex-start" }}>
-              <span className="num small muted" style={{ width: 58, flexShrink: 0 }}>{timeLabel(e.start)}</span>
-              <span className="grow">
-                <span className="small" style={{ fontWeight: 560 }}>{e.title}</span>
-                <span className="tiny muted" style={{ display: "block" }}>{e.calendar}</span>
-              </span>
-              {live && <span className="badge red">Now</span>}
-            </li>
-          );
-        })}
-      </ul>
       <h3 className="row" style={{ marginBottom: 8 }}><Icon name="Mic" size={14} className="muted" />Voice & command log</h3>
       {log.length === 0 ? (
         <p className="small muted">Try the mic or press <Kbd k="Ctrl K" /> and type “open jellyfin”, “show my tasks” or “add task call the lab”.</p>
@@ -274,19 +305,19 @@ function ContextPanel() {
 function MobileTabbar() {
   const os = useOS();
   const items = [
-    { to: "/", icon: "LayoutDashboard", label: "Today" },
     { to: "/tasks", icon: "ListChecks", label: "Tasks" },
+    { to: "/calendar", icon: "CalendarDays", label: "Calendar" },
     null,
+    { to: "/projects", icon: "FolderKanban", label: "Projects" },
     { to: "/launcher", icon: "LayoutGrid", label: "Apps" },
-    { to: "/inbox", icon: "Inbox", label: "Inbox" },
   ];
   return (
     <nav className="mobile-tabbar" aria-label="Mobile navigation">
       {items.map((it, i) => it ? (
-        <NavLink key={it.to} to={it.to} end={it.to === "/"} className={({ isActive }) => (isActive ? "active" : "")}><Icon name={it.icon} size={20} />{it.label}</NavLink>
+        <NavLink key={it.to} to={it.to} end className={({ isActive }) => (isActive ? "active" : "")}><Icon name={it.icon} size={20} />{it.label}</NavLink>
       ) : (
-        <button key={i} onClick={os.toggleVoice} aria-label="Voice command">
-          <span className={`mic-fab ${os.voice.state === "listening" ? "listening" : ""}`}><Icon name="Mic" size={22} /></span>
+        <button key={i} onClick={() => os.setCaptureOpen(true)} aria-label="Add a task">
+          <span className="add-fab"><Icon name="Plus" size={24} /></span>
         </button>
       ))}
     </nav>
@@ -383,7 +414,9 @@ function QuickCapture() {
   const os = useOS();
   const [text, setText] = useState("");
   const [kind, setKind] = useState<"thought" | "task" | "idea" | "link" | "note">("thought");
+  const phone = usePhone();
   if (!os.captureOpen) return null;
+  if (phone) return <AddSheet onClose={() => os.setCaptureOpen(false)} />;
   const submit = () => {
     if (!text.trim()) return;
     os.capture(text.trim(), /^https?:\/\//.test(text.trim()) ? "link" : kind);

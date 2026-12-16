@@ -1,5 +1,72 @@
 # Progress log
 
+## 2026-12-15 (later) — Days-off page for friends
+
+### Built
+- `backend/app/share.py` + `share_page.html`: schedule → one status per day → one self-contained page. `GET/PUT /api/share/schedule`, preview at `/api/share/schedule/page`. Panel `apps/comms/ShareDaysOff.tsx`, command `act:share-days-off`. Design in DECISIONS ADR-016.
+
+### Decisions and limits
+- Only the computer running CQ OS can turn sharing on or off; the phone can preview and send the link.
+- Anyone who has the link can open the page; it asks search engines not to list it.
+- It updates every 30 minutes at most, only while the computer is on. After a week without an update the page says so.
+
+### Tests
+- Backend 61/61 (8 new), frontend 338/338 (2 new). Checked against the real schedule through May 31, 2027, and at iPhone size in light and dark.
+
+## 2026-12-15 — Phone, task capture, calendar foundations
+
+### Built
+- Phone layout and tab bar, add sheet, Upcoming view, task planning fields, quick-add parser, repeats, Add to Google Calendar link, PWA files (details in CHANGELOG).
+- Per-task sync with revisions and deletion records (`backend/app/tasksync.py`, `core/taskMerge.ts`, `core/backend.ts`); design in DECISIONS ADR-014 and ADR-015.
+
+### Decisions and limits
+- Google's events are not shown inside CQ OS yet, and nothing is written to Google automatically. That needs the owner's own OAuth client.
+- No phone notifications.
+- HTTPS for the phone: `tailscale serve --bg --https=8443 http://127.0.0.1:8000` (tailnet only; off with `tailscale serve --https=8443 off`). It serves `frontend/dist`, so run `npm --prefix frontend run build` after frontend changes. Checked with an emulated iPhone: service worker active, microphone available, list opens with the connection cut.
+- The dev server's proxy hid the caller's address, so mail routes answered other devices on the network. Fixed (`changeOrigin: false` in `vite.config.ts`); no mail account was connected at the time.
+- Not checked on a real iPhone; checked at 390×844 in a desktop browser.
+- When two devices edit the same task, the newest edit of that task wins as a whole.
+
+### Tests
+- Frontend 336/336, backend 53/53, tsc and ESLint clean. In the browser: two devices at once, offline edits on both and reconnect, the built app opened with the backend stopped, Undo, dark mode, 27 pages scanned for sideways overflow.
+
+## 2026-12-09 (later) — Fewer pages: System Map, one Research page, shorter sidebar
+
+### Built
+- App Launcher and Home Dashboard merged: `/launcher` shows the tile dashboard (`AppsPage.tsx`), `?manage=1` the old launcher tools; `/home` redirects.
+- `/system` System Map (`core/systemGraph.ts`, `apps/system/SystemMap.tsx`): node graph joining registry apps (by category) and the infra inventory (service → machine → network). Infrastructure, Architecture and Ecosystem are tabs on it (`components/RouteTabs.tsx`); Research Hub, Writing and Zotero likewise under *Research*.
+- `settings.pageLinks` (page → registry app): the owner's Knowledge Base now opens their FM Clinical Reference site. Set in the owner's settings, not in the repo.
+- Sidebar defaults: Inbox, Tasks, Media, Files & NAS, Finances and the tabbed pages hidden (`DEFAULT_HIDDEN`); pages and data kept.
+- Roadmap page, `data/roadmap.ts`, its SVG, screenshot and design-book page removed.
+- App Launcher is the start page (`/` redirects, Today at `/today`); Projects | Tasks tabs; Knowledge Base embeds the owner's reference site through `/api/embed/<id>/` (`backend/app/embed.py`) on its own (no tabs: the site has its own calculators). The FM Clinical Reference app was marked embed in the owner's registry (backup in `backend/data`).
+- Built-in calculators (`apps/clinical`, `/calculators`, 31 formulas and their tests) deleted: the owner's reference site has its own, shown in the Knowledge Base.
+- Reading List column on the Projects rapid log (`apps/projects/ReadingPanel.tsx`; `readingPanelItems`, `setRead`, `newReadingItem` in `core/readingList.ts`, shared with the Reading List page).
+
+### Decisions and limits
+- Pages the owner said could go are hidden, not deleted (except Roadmap), so links, voice and the design book keep working; deleting their code is a later, separate change.
+- The graph layout is computed once per view; dragged positions aren't saved.
+- Screenshots and the design book not regenerated (`30-system-map` capture entry added).
+
+### Tests
+- Frontend 231/231 (systemGraph 4 new, reading panel 3 new; sidebar and go-home tests updated), backend 25/25 (4 new: embed paths, headers, unknown app), tsc and ESLint clean. Checked the sidebar, App Launcher view/manage, Knowledge Base link, System Map (select a node), Research tabs and the Reading List column (tick, undo) in the browser.
+
+## 2026-12-09 — Clinical calculators, rapid-log Projects, Chrome reading list, Home Dashboard
+
+### Built
+- `/calculators`: 31 calculators (`apps/clinical/registry.ts`, `Calculators.tsx`), Mizk-style index and forms; one command per calculator.
+- Projects: `ProjectLog.tsx`, the new default view (Bullet Journal rapid-log look).
+- `/reading`: `backend/app/chrome_reading.py` reads Chrome's Reading List from the local profile (14 entries found in the owner's signed-in profile); `core/readingList.ts` merges it; auto-sync on backend connect and every 20 min.
+- `/home` Home Dashboard (`apps/launcher/HomeDashboard.tsx`, `dashboard.ts`): registry apps with a link as grouped tiles with live status. The 12 links from the owner's NAS Homepage dashboard not already in the registry were added to it (new *Clinical* and *Bookmarks* categories); the NAS tile now opens DSM. State backed up first (`backend/data`, not in git).
+
+### Decisions and limits
+- Calculators use US units (mg/dL); unit switches only for weight and height. ASCVD (PCE) left out for now: too many coefficients to add without a second check.
+- Chrome import works only where the backend runs on the same machine as Chrome (it reads the profile folder). The running backend needs a restart to serve the new route.
+- A Dashy start page was tried on the NAS and dropped in favour of the page inside CQ OS. Homepage was removed from the NAS (its config folder is kept).
+- Screenshots and the design book not regenerated.
+
+### Tests
+- Frontend 224/224 (34 new: calculators, reading merge, rapid log, home dashboard), backend 21/21 (3 new: LevelDB log + deletes, account keys, missing Chrome). tsc and ESLint clean. Checked calculators, Reading List (live import) and Projects in the browser against a second backend on the same database.
+
 ## 2026-12-07 — Infrastructure page
 
 ### Built
@@ -89,3 +156,4 @@
 3. Google Calendar + Gmail adapters (backend-held OAuth tokens).
 4. GPU Whisper (`pip install nvidia-cublas-cu12 nvidia-cudnn-cu12==9.*`), try `small.en`.
 5. Run at login / Docker compose on NAS; HTTPS via Cloudflare Tunnel or Tailscale for iPhone.
+6. Someday: rework the Ideas and Capture boxes. Their top-bar buttons are hidden (`SHOW_TOPBAR_CAPTURE` in `Shell.tsx`); Alt+I / Alt+N still open them.

@@ -1,0 +1,43 @@
+/* Adding and planning tasks: recognised-text chips, the When fields, the Upcoming agenda */
+
+.found-chips { display: flex; flex-wrap: wrap; gap: 5px; padding: 4px 12px 6px 40px; }
+.found-chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border: 0; border-radius: 999px; background: var(--accent-soft); color: var(--accent-text); font: inherit; font-size: 12px; font-weight: 550; }
+button.found-chip { cursor: pointer; }
+button.found-chip svg:last-child { opacity: 0.6; }
+button.found-chip:hover svg:last-child { opacity: 1; }
+.found-chip.deadline { background: var(--amber-soft); color: var(--amber); }
+.quick-add .found-chips, .dump-list .found-chips { padding: 4px 0 2px 22px; }
+.rlog-panel > .found-chips { padding: 4px 0 6px; }
+
+.plan-line { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--accent-text); }
+.plan-line.late { color: var(--red); }
+.plan-repeat { display: inline-flex; margin-left: 2px; color: var(--text-3); }
+
+.when { border: 0; margin: 0; padding: 0; min-width: 0; }
+.when legend { padding: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--text-2); }
+.when-quick { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.when-quick .chip { font: inherit; font-size: 12px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text-2); cursor: pointer; }
+.when-quick .chip.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); }
+.when-fields { display: grid; grid-template-columns: 1.2fr 1fr 0.7fr 1.3fr; gap: 8px; }
+.when-fields .field { min-width: 0; }
+.when-fields .input { width: 100%; min-width: 0; }
+.when-google { justify-self: start; }
+
+.agenda { max-width: 680px; }
+.agenda-day { margin-bottom: 18px; }
+.agenda-day h2 { display: flex; align-items: baseline; gap: 8px; font-size: 15px; font-weight: 600; margin: 0 0 4px; padding: 0 12px; }
+.agenda-day h2 span { font-size: 12px; font-weight: 400; color: var(--text-3); }
+.agenda-day.late h2 { color: var(--red); }
+.agenda-day .gtasks-list { padding: 4px 0; }
+.agenda-day .empty { padding: 10px 12px; text-align: left; }
+.agenda-items { list-style: none; margin: 0 0 6px; padding: 0; display: grid; gap: 3px; }
+.agenda-items li { display: grid; grid-template-columns: 140px minmax(0, 1fr); column-gap: 10px; padding: 6px 12px; border-left: 3px solid var(--blue); background: var(--blue-soft); border-radius: 4px; }
+.agenda-items time { grid-row: span 2; color: var(--text-2); font-size: 12px; font-variant-numeric: tabular-nums; padding-top: 1px; }
+.agenda-items b { font-weight: 550; overflow-wrap: anywhere; }
+.agenda-items .tiny:empty { display: none; }
+.agenda-foot { padding: 0 12px; }
+
+.share-off { max-width: 680px; margin-bottom: 14px; }
+.share-off .panel-body > * + * { margin-top: 10px; }
+.share-link { flex-wrap: wrap; gap: 10px; }
+.share-link a { overflow-wrap: anywhere; font-weight: 600; }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { RESEARCH_TABS, RouteTabs } from "../../components/RouteTabs";
 import { Link, useParams } from "react-router-dom";
 import { Icon } from "../../components/Icon";
 import { Avatars, Bar, PageHead, Seg, Tabs } from "../../components/ui";
@@ -71,6 +72,7 @@ export default function Writing() {
 
   return (
     <div className="page">
+      <RouteTabs tabs={RESEARCH_TABS} />
       <div className="small muted" style={{ marginBottom: 6 }}><Link to="/research">Research</Link> / {project ? <Link to={`/projects/${project.id}`}>{project.name}</Link> : "—"}</div>
       <PageHead title="Academic Writing" icon="PenLine"
         sub={<span className="row wrap" style={{ gap: 8 }}><span className="badge accent">{m.status}</span><span>{m.journal}</span><span className="muted">· {total.toLocaleString()} / {m.wordTarget.toLocaleString()} words</span><span className="muted">· autosaved {agoLabel(saved)}</span></span>}

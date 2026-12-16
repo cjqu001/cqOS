@@ -1,4 +1,5 @@
 import { Link, useSearchParams } from "react-router-dom";
+import { RESEARCH_TABS, RouteTabs } from "../../components/RouteTabs";
 import { Icon } from "../../components/Icon";
 import { Avatars, Bar, DueBadge, MockBanner, PageHead, Panel, Tabs } from "../../components/ui";
 import { useCollection } from "../../core/store";
@@ -21,7 +22,8 @@ export default function Research() {
 
   return (
     <div className="page">
-      <PageHead title="Research Hub" icon="Microscope" sub="Research projects, literature, datasets and manuscripts — connected, not duplicated." />
+      <RouteTabs tabs={RESEARCH_TABS} />
+      <PageHead title="Research" icon="Microscope" sub="Research projects, literature, datasets and manuscripts — connected, not duplicated." />
       <Tabs value={tab} onChange={(t) => setParams({ tab: t })} items={[
         { id: "overview", label: "Projects" }, { id: "articles", label: "Articles & PDFs", count: articles.length + refs.filter((r) => r.hasPdf).length },
         { id: "review", label: "Literature review" }, { id: "data", label: "Datasets & analysis" },

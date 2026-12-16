@@ -43,7 +43,7 @@ flowchart TB
 `buildCommands(apps)` returns navigation commands (one per route), actions (back, capture, search, engage, waiting, briefing, review) and **one command per registered app**. The interpreter (`interpret(text, commands)`) normalizes text (wake words, fillers, punctuation), extracts arguments for pattern commands (“add task …”, “search for …”), strips verbs/determiners and scores phrases (exact, compact, containment, Levenshtein). It is deterministic, synchronous and has no dependencies — the same path serves voice, the palette and tests.
 
 ### Storage
-Collections (`apps`, `tasks`, `projects`, …) are JSON documents. In the browser they persist in `localStorage`; when the backend is reachable they are hydrated from and written through to SQLite (`/api/state/{key}`). Moving to PostgreSQL only changes `backend/app/storage.py`.
+Collections (`apps`, `tasks`, `projects`, …) are JSON documents. In the browser they persist in `localStorage`; when the backend is reachable they are hydrated from and written through to SQLite (`/api/state/{key}`). Each document has a revision (`GET /api/revs`), so open devices fetch only what changed. Task lists go through `POST /api/tasks/sync`, which merges task by task; see ADR-014. Moving to PostgreSQL only changes `backend/app/storage.py`.
 
 ### Voice pipeline
 ![Voice workflow](docs/workflows/wf-voice.svg)
@@ -57,7 +57,7 @@ MediaRecorder captures push-to-talk audio with simple voice-activity detection, 
 | Habits | Existing habit tracker | Read through adapter (mock now) |
 | Finances | Existing financial dashboard | Link only |
 | Email | Outlook / Gmail | Message ids, triage metadata |
-| Calendar | Google / Outlook | Event cache; own time-blocks |
+| Calendar | Google / Outlook | Nothing copied; planned day and time live on the task (ADR-015) |
 | References | Zotero | Item keys, collection names |
 | Notes | Obsidian vault (Markdown files) | Index |
 | Files | NAS / file system | Paths, tags, suggestions |

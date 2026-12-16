@@ -1,13 +1,16 @@
 // OS context: wires the command registry to navigation, toasts, voice and capture.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { syncChromeReading } from "./readingList";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ROUTES, buildCommands, interpret, type Command, type CommandContext } from "./commands";
 import { newIdea, pageTitle } from "./ideas";
 import { uid } from "./dates";
+import { taskFromText } from "./quickAdd";
 import { store, useCollection, useSettings } from "./store";
 import type { AppEntry, Task } from "./types";
 import { useBackend } from "./backend";
 import { liveHabits, logHabit } from "./habitFeed";
+import { deviceUrl, linkedApp, opensInNewTab, sidebarOrder } from "./navLayout";
 import { describeEdit, parseHabitLog, resolveHabitLog } from "./habitVoice";
 import { openMonthlyReading } from "./monthlyReading";
 import { engines, listen, pickEngine, speak, type EngineInfo, type Listening } from "./voice";
@@ -39,6 +42,9 @@ interface OS {
   setCaptureOpen: (v: boolean) => void;
   ideasOpen: boolean;
   setIdeasOpen: (v: boolean | ((v: boolean) => boolean)) => void;
+  /** The top-bar Mind dump popup (Alt+D). */
+  dumpOpen: boolean;
+  setDumpOpen: (v: boolean | ((v: boolean) => boolean)) => void;
   capture: (title: string, kind?: Task["kind"]) => void;
   openApp: (app: AppEntry) => string;
   voice: { state: VoiceState; trace: VoiceTrace | null; engine: EngineInfo; engines: EngineInfo[]; error?: string };
@@ -64,6 +70,7 @@ export function OSProvider({ children }: { children: ReactNode }) {
   const [palette, setPalette] = useState({ open: false, query: "" });
   const [captureOpen, setCaptureOpen] = useState(false);
   const [ideasOpen, setIdeasOpen] = useState(false);
+  const [dumpOpen, setDumpOpen] = useState(false);
   const [voiceState, setVoiceState] = useState<VoiceState>("idle");
   const [trace, setTrace] = useState<VoiceTrace | null>(null);
   const [voiceError, setVoiceError] = useState<string>();
@@ -72,6 +79,14 @@ export function OSProvider({ children }: { children: ReactNode }) {
   const commands = useMemo(() => buildCommands(apps), [apps]);
   const engineList = useMemo(() => engines(backend.ok, backend.whisper), [backend.ok, backend.whisper]);
   const engine = pickEngine(settings.voiceEngine, engineList);
+
+  // Keep the reading list in step with Chrome's: on connect, then every 20 minutes.
+  useEffect(() => {
+    if (!backend.ok) return;
+    void syncChromeReading();
+    const t = window.setInterval(() => { void syncChromeReading(); }, 20 * 60_000);
+    return () => window.clearInterval(t);
+  }, [backend.ok]);
 
   // Track recently visited routes for the dashboard.
   useEffect(() => {
@@ -86,19 +101,21 @@ export function OSProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const capture = useCallback((title: string, kind: Task["kind"] = "thought") => {
-    const t: Task = { id: uid("t"), title, status: "inbox", kind, createdAt: new Date().toISOString(), source: "user" };
+    // Spoken or typed tasks may carry a day ("call the lab tomorrow at 3"); ideas and notes are kept word for word.
+    const dated = kind === "voice" || kind === "task" ? taskFromText(title, { projects: store.get("projects") }) : null;
+    const t: Task = { ...(dated ?? { id: uid("t"), title, createdAt: new Date().toISOString(), source: "user" }), status: "inbox", kind };
     store.set("tasks", (prev) => [t, ...prev]);
   }, []);
 
   const openApp = useCallback((app: AppEntry): string => {
     if (app.url) {
       if (app.embed && app.route) { navigate(app.route); return `Opened ${app.name}`; }
-      if (app.openIn === "same") { window.location.assign(app.url); return `Opened ${app.name}`; }
-      const w = window.open(app.url, "_blank");
+      if (!opensInNewTab(app, store.get("settings").honorSameTab)) { window.location.assign(deviceUrl(app.url)); return `Opened ${app.name}`; }
+      const w = window.open(deviceUrl(app.url), "_blank");
       // Pop-up blockers can stop window.open after an async voice result,
       // so offer a one-click fallback.
       if (w) w.opener = null;
-      else toast(`${app.name}`, { label: "Open in new tab", run: () => window.open(app.url, "_blank", "noopener") });
+      else toast(`${app.name}`, { label: "Open in new tab", run: () => window.open(deviceUrl(app.url), "_blank", "noopener") });
       return `Opened ${app.name}`;
     }
     if (app.route) { navigate(app.route); return `Opened ${app.name}`; }
@@ -107,7 +124,12 @@ export function OSProvider({ children }: { children: ReactNode }) {
   }, [navigate, toast]);
 
   const ctx: CommandContext = useMemo(() => ({
-    navigate: (to: string) => navigate(to),
+    navigate: (to: string) => {
+      // Palette, voice and g-shortcuts follow a page's link to an app (Settings.pageLinks), like the sidebar does.
+      const app = linkedApp(to, store.get("settings").pageLinks, store.get("apps"));
+      if (app && !app.embed) openApp(app);
+      else navigate(to);
+    },
     back: () => navigate(-1),
     openApp,
     capture: (text: string, kind?: "voice" | "thought") => capture(text, kind),
@@ -120,6 +142,7 @@ export function OSProvider({ children }: { children: ReactNode }) {
     },
     openMonthlyReading,
     openIdeas: () => setIdeasOpen(true),
+    openMindDump: () => setDumpOpen(true),
     addIdea: (text: string) => {
       const path = window.location.hash.replace(/^#/, "").split("?")[0] || "/";
       store.set("ideas", (xs) => [newIdea(text.trim(), path, pageTitle(path, ROUTES)), ...xs]);
@@ -182,6 +205,14 @@ export function OSProvider({ children }: { children: ReactNode }) {
       if (e.altKey && e.key.toLowerCase() === "m") { e.preventDefault(); void toggleVoice(); return; }
       if (e.altKey && e.key.toLowerCase() === "n") { e.preventDefault(); setCaptureOpen(true); return; }
       if (e.altKey && e.key.toLowerCase() === "i") { e.preventDefault(); setIdeasOpen((v) => !v); return; }
+      if (e.altKey && e.key.toLowerCase() === "d") { e.preventDefault(); setDumpOpen((v) => !v); return; }
+      // Alt+1…Alt+9 open the sidebar's pages in the order shown (pinned first, then More).
+      const digit = /^Digit([1-9])$/.exec(e.code);
+      if (e.altKey && !e.ctrlKey && !e.metaKey && digit) {
+        const path = sidebarOrder(ROUTES, store.get("settings"))[Number(digit[1]) - 1];
+        if (path) { e.preventDefault(); ctx.navigate(path); }
+        return;
+      }
       if (e.key === "Escape" && listening.current) { listening.current.cancel(); listening.current = null; setVoiceState("idle"); return; }
       if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === "/") { e.preventDefault(); setPalette({ open: true, query: "" }); return; }
@@ -193,9 +224,20 @@ export function OSProvider({ children }: { children: ReactNode }) {
         if (c) { e.preventDefault(); runCommand(c); }
       }
     };
+    // Holding Alt shows the sidebar's Alt+number hints.
+    const altOn = (e: KeyboardEvent) => { if (e.key === "Alt") document.body.classList.add("alt-held"); };
+    const altOff = () => document.body.classList.remove("alt-held");
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [commands, runCommand, toggleVoice]);
+    window.addEventListener("keydown", altOn);
+    window.addEventListener("keyup", altOff);
+    window.addEventListener("blur", altOff);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keydown", altOn);
+      window.removeEventListener("keyup", altOff);
+      window.removeEventListener("blur", altOff);
+    };
+  }, [commands, runCommand, toggleVoice, ctx]);
 
   const value: OS = {
     commands, run, runCommand, toast, toasts,
@@ -205,6 +247,7 @@ export function OSProvider({ children }: { children: ReactNode }) {
     closePalette: () => setPalette({ open: false, query: "" }),
     captureOpen, setCaptureOpen, capture, openApp,
     ideasOpen, setIdeasOpen,
+    dumpOpen, setDumpOpen,
     voice: { state: voiceState, trace, engine, engines: engineList, error: voiceError },
     toggleVoice: () => void toggleVoice(),
     clearTrace: () => setTrace(null),

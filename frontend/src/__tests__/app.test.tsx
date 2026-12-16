@@ -18,7 +18,7 @@ function renderAt(path: string) {
 
 describe("app shell", () => {
   it("renders the dashboard with priorities in the required order", () => {
-    renderAt("/");
+    renderAt("/today");
     const text = screen.getByRole("main").textContent ?? "";
     const iHabits = text.indexOf("Habits");
     const iWork = text.indexOf("Work to do");
@@ -34,14 +34,14 @@ describe("app shell", () => {
   });
 
   it("completes a task from the dashboard", () => {
-    renderAt("/");
+    renderAt("/today");
     const before = store.get("tasks").filter((t) => t.status === "done").length;
     fireEvent.click(screen.getByRole("button", { name: /Complete “Sign and return chart-audit attestation”/ }));
     expect(store.get("tasks").filter((t) => t.status === "done").length).toBe(before + 1);
   });
 
   it("adds an application through the launcher UI", () => {
-    renderAt("/launcher");
+    renderAt("/launcher?manage=1");
     fireEvent.click(screen.getByRole("button", { name: /Add application/ }));
     const dialog = screen.getByRole("dialog");
     fireEvent.change(within(dialog).getByPlaceholderText("e.g. Jellyfin"), { target: { value: "Paperless" } });
@@ -78,5 +78,229 @@ describe("infrastructure page", () => {
     expect(store.get("infra").mock).toBe(false);
     expect(screen.queryByText("Mock")).toBeNull();
     expect(screen.getByRole("button", { name: /Grafana/ })).toBeTruthy();
+  });
+});
+
+describe("task notes and the top-bar Mind dump", () => {
+  it("opens notes under a card task when its title is clicked and saves them on blur", () => {
+    renderAt("/projects?view=log");
+    const p = store.get("projects").find((x) => x.status === "active" && store.get("tasks").some((t) => t.projectId === x.id && t.status !== "done" && t.status !== "inbox") && !x.card?.collapsed)!;
+    const t = store.get("tasks").find((x) => x.projectId === p.id && x.status !== "done" && x.status !== "inbox")!;
+    const card = screen.getByRole("article", { name: p.name });
+    fireEvent.click(within(card).getByRole("button", { name: t.title }));
+    const notes = within(card).getByRole("textbox", { name: `Notes for “${t.title}”` });
+    expect(document.activeElement).toBe(notes);
+    fireEvent.change(notes, { target: { value: "Call Dr. Lee first" } });
+    fireEvent.blur(notes);
+    expect(store.get("tasks").find((x) => x.id === t.id)!.notes).toBe("Call Dr. Lee first");
+  });
+
+  it("opens notes in place on the Tasks page instead of a dialog", () => {
+    renderAt("/tasks");
+    const row = document.querySelector(".task-row")!;
+    const title = row.querySelector(".task-title") as HTMLButtonElement;
+    const name = title.textContent!;
+    fireEvent.click(title);
+    const details = within(row as HTMLElement).getByPlaceholderText("Details");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    // The title is editable in place too (Shift+Tab from Details lands on it).
+    const input = within(row as HTMLElement).getByRole("textbox", { name: `Title of “${name}”` });
+    fireEvent.change(input, { target: { value: `${name} (edited)` } });
+    fireEvent.blur(input, { relatedTarget: details });
+    expect(store.get("tasks").some((x) => x.title === `${name} (edited)`)).toBe(true);
+    // Clicking away closes title and Details.
+    fireEvent.blur(details, { relatedTarget: document.body });
+    expect((row as HTMLElement).querySelector("textarea")).toBeNull();
+  });
+
+  it("opens the Mind dump from the top bar on any page", () => {
+    store.set("tasks", (ts) => [{ id: "t-renew", title: "renew license", status: "next", createdAt: "2026-12-01T00:00:00Z", source: "user" }, ...ts]);
+    renderAt("/launcher");
+    fireEvent.click(screen.getByRole("button", { name: "Tasks list (Alt+D)" }));
+    expect(screen.getByRole("button", { name: "Complete “renew license”" })).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Add to Tasks list" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close Tasks list" }));
+    expect(screen.queryByRole("complementary", { name: "Tasks list" })).toBeNull();
+  });
+
+  it("the Tasks panel is My Tasks: old note items move in, new ones land on the Tasks page", () => {
+    store.set("settings", (s) => ({ ...s, mindDump: "- [ ] Testing\n  call first\n- [x] repo scraping", mindDumpCollapsed: undefined }));
+    renderAt("/projects?view=log");
+    const dump = screen.getByRole("complementary", { name: "Tasks list" });
+    // The old note's items are now real tasks with no project, notes and ticks kept; the note text is backed up.
+    const moved = store.get("tasks").find((t) => t.title === "Testing")!;
+    expect(moved).toMatchObject({ status: "next", notes: "call first" });
+    expect(moved.projectId).toBeUndefined();
+    expect(store.get("tasks").find((t) => t.title === "repo scraping")!.status).toBe("done");
+    expect(store.get("settings").mindDump).toBeUndefined();
+    expect(store.get("settings").mindDumpBackup).toContain("Testing");
+    // Adding here adds a task the Tasks page lists.
+    const box = within(dump).getByRole("textbox", { name: "Add to Tasks list" });
+    fireEvent.change(box, { target: { value: "Renew license" } });
+    fireEvent.submit(box.closest("form")!);
+    expect(store.get("tasks")[0]).toMatchObject({ title: "Renew license", status: "next" });
+    expect(within(dump).getByRole("button", { name: "Complete “Renew license”" })).toBeTruthy();
+  });
+});
+
+describe("top 3 sticky note", () => {
+  it("saves today's most important things, typed or dropped from a task", () => {
+    store.set("settings", (st) => ({ ...st, mindDumpCollapsed: undefined, top3: undefined }));
+    renderAt("/tasks");
+    const note = screen.getByRole("region", { name: "Today's top 3" });
+    const first = within(note).getByRole("textbox", { name: "Most important thing 1" });
+    fireEvent.change(first, { target: { value: "Present morning report" } });
+    fireEvent.blur(first);
+    expect(store.get("settings").top3?.items[0]).toBe("Present morning report");
+    fireEvent.click(within(note).getByRole("button", { name: "Mark 1 done" }));
+    expect(store.get("settings").top3?.done?.[0]).toBe(true);
+    const slot = within(note).getByRole("textbox", { name: "Most important thing 2" }).closest("li")!;
+    const dt = { getData: () => "Call the lab", effectAllowed: "move", dropEffect: "" };
+    fireEvent.dragOver(slot, { dataTransfer: dt });
+    fireEvent.drop(slot, { dataTransfer: dt });
+    expect(store.get("settings").top3?.items[1]).toBe("Call the lab");
+  });
+});
+
+describe("email", () => {
+  it("shows labelled sample mail until an account is connected", () => {
+    renderAt("/email");
+    expect(screen.getByText(/Sample mail — these messages are fictional/)).toBeTruthy();
+  });
+});
+
+describe("calendar and block schedule", () => {
+  it("shows Google Calendar inline with the residency block schedule folded underneath", () => {
+    store.set("settings", (st) => ({ ...st, googleCalendarEmbed: "https://calendar.google.com/calendar/embed?src=x", calendarView: undefined }));
+    renderAt("/block-schedule");
+    expect(screen.getByRole("heading", { level: 1, name: /Calendar/ })).toBeTruthy();
+    expect(screen.getByTitle("Google Calendar").tagName).toBe("IFRAME");
+    const fold = document.querySelector("details.cal-residency") as HTMLDetailsElement;
+    expect(fold.open).toBe(false);
+    expect(screen.getByRole("link", { name: /Open in Google/ }).getAttribute("target")).toBe("_blank");
+  });
+});
+
+describe("project grid quick entry", () => {
+  it("adds tasks from a card's inline box, keeps focus, and shows the card's tasks", () => {
+    renderAt("/projects?view=log");
+    const p = store.get("projects").find((x) => x.status === "active")!;
+    const card = screen.getByRole("article", { name: p.name });
+    const title = within(card).getByRole("button", { name: p.name });
+    expect(title.getAttribute("aria-expanded")).toBe("true");
+    expect(within(card).getByRole("list")).toBeTruthy();
+
+    const box = within(card).getByRole("textbox", { name: `Add task to ${p.name}` }) as HTMLInputElement;
+    const shown = () => Number(/(\d+) tasks?/.exec(card.querySelector(".rlog-sub")!.textContent!)![1]);
+    const shownBefore = shown();
+    const before = store.get("tasks").filter((t) => t.projectId === p.id && t.status === "next").length;
+    box.focus();
+    fireEvent.change(box, { target: { value: "First quick task" } });
+    fireEvent.submit(box.closest("form")!);
+    fireEvent.change(box, { target: { value: "Second quick task" } });
+    fireEvent.submit(box.closest("form")!);
+
+    const next = store.get("tasks").filter((t) => t.projectId === p.id && t.status === "next");
+    expect(next.length).toBe(before + 2);
+    expect(next.map((t) => t.title)).toEqual(expect.arrayContaining(["First quick task", "Second quick task"]));
+    expect(box.value).toBe("");
+    expect(document.activeElement).toBe(box);
+    expect(shown()).toBe(shownBefore + 2);
+  });
+
+  it("hides and shows a card's tasks when its title is clicked", () => {
+    renderAt("/projects?view=log");
+    const p = store.get("projects").find((x) => x.status === "active")!;
+    const title = () => within(screen.getByRole("article", { name: p.name })).getByRole("button", { name: p.name });
+    fireEvent.click(title());
+    expect(store.get("projects").find((x) => x.id === p.id)!.card?.collapsed).toBe(true);
+    expect(within(screen.getByRole("article", { name: p.name })).queryByRole("list")).toBeNull();
+    fireEvent.click(title());
+    expect(within(screen.getByRole("article", { name: p.name })).getByRole("list")).toBeTruthy();
+  });
+
+  it("shows when each done task was finished", () => {
+    renderAt("/tasks?view=done");
+    const t = store.get("tasks").find((x) => x.status === "done" && x.completedAt)!;
+    const row = screen.getByRole("button", { name: t.title }).closest("li")!;
+    expect(row.querySelector(`time[datetime="${t.completedAt}"]`)?.textContent).toMatch(/^Done /);
+  });
+
+  it("opens the import panel from the Import projects command", () => {
+    renderAt("/projects?backup=import");
+    const panel = screen.getByRole("button", { name: /Choose a file to import/ });
+    expect(panel).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Close backup" }));
+    expect(screen.queryByRole("button", { name: /Choose a file to import/ })).toBeNull();
+  });
+
+  it("has no view switcher, stat tiles or filter row", () => {
+    renderAt("/projects?view=cards");
+    expect(screen.queryByRole("group", { name: "Project view" })).toBeNull();
+    expect(screen.queryByText("Without next action")).toBeNull();
+    expect(screen.queryByRole("searchbox", { name: "Search projects" })).toBeNull();
+    expect(screen.getByRole("button", { name: /New project/ })).toBeTruthy();
+  });
+
+  it("shows the shared Mind dump beside the project grid", () => {
+    store.set("tasks", (ts) => [{ id: "t-lab", title: "call the lab someday", status: "next", createdAt: "2026-12-01T00:00:00Z", source: "user" }, ...ts]);
+    store.set("settings", (st) => ({ ...st, mindDumpCollapsed: undefined }));
+    renderAt("/projects?view=log");
+    const dump = screen.getByRole("complementary", { name: "Tasks list" });
+    expect(dump.textContent).toContain("call the lab someday");
+  });
+
+  it("focuses the new-task box when a project page opens", () => {
+    const p = store.get("projects")[0];
+    renderAt(`/projects/${p.id}`);
+    expect((document.activeElement as HTMLInputElement | null)?.getAttribute("aria-label")).toBe("Add a next action and press Enter");
+  });
+});
+
+describe("on a phone", () => {
+  const real = window.matchMedia;
+  beforeEach(() => { window.matchMedia = ((q: string) => ({ matches: q.includes("max-width"), media: q, addEventListener() {}, removeEventListener() {} })) as never; });
+  afterEach(() => { window.matchMedia = real; });
+
+  it("the + button adds a dated task from any page", () => {
+    renderAt("/launcher");
+    fireEvent.click(within(screen.getByRole("navigation", { name: "Mobile navigation" })).getByRole("button", { name: "Add a task" }));
+    const sheet = screen.getByRole("dialog", { name: "Add a task" });
+    const box = within(sheet).getByRole("textbox", { name: "New task" });
+    fireEvent.change(box, { target: { value: "Return Sam’s Friday book tomorrow 3pm" } });
+    // "Friday" belongs to the title here, so take it back.
+    const chip = within(sheet).queryByRole("button", { name: /keep “Friday” as text/ });
+    if (chip) fireEvent.click(chip);
+    fireEvent.submit(sheet);
+    expect(store.get("tasks")[0]).toMatchObject({ title: expect.stringContaining("Return Sam’s"), status: "next", doAt: "15:00" });
+    expect(screen.queryByRole("dialog", { name: "Add a task" })).toBeNull();
+  });
+
+  it("splits pasted lines into tasks", () => {
+    renderAt("/tasks");
+    fireEvent.click(within(screen.getByRole("navigation", { name: "Mobile navigation" })).getByRole("button", { name: "Add a task" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "New task" }), { target: { value: "milk\neggs\n\nbread" } });
+    fireEvent.click(screen.getByRole("button", { name: "3 tasks" }));
+    expect(store.get("tasks").slice(0, 3).map((t) => t.title)).toEqual(["milk", "eggs", "bread"]);
+  });
+
+  it("a tap opens the editor, where a day, time and repeat can be set", () => {
+    store.set("tasks", (ts) => [{ id: "t-ph", title: "water plants", status: "next", createdAt: "2026-12-01T00:00:00Z", source: "user" }, ...ts]);
+    renderAt("/tasks");
+    fireEvent.click(screen.getByRole("button", { name: "water plants" }));
+    const dialog = screen.getByRole("dialog", { name: "Edit task" });
+    expect(within(dialog).queryByRole("link", { name: /Google Calendar/ })).toBeNull();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Tomorrow" }));
+    fireEvent.change(within(dialog).getByLabelText("Time"), { target: { value: "08:30" } });
+    fireEvent.change(within(dialog).getByLabelText("Repeat"), { target: { value: "FREQ=DAILY" } });
+    expect(within(dialog).getByRole("link", { name: /Google Calendar/ }).getAttribute("href")).toContain("text=water+plants");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save task" }));
+    expect(store.get("tasks")[0]).toMatchObject({ doAt: "08:30", repeat: "FREQ=DAILY" });
+  });
+
+  it("the calendar lists days instead of Google's embed", () => {
+    renderAt("/calendar");
+    expect(screen.queryByTitle("Google Calendar")).toBeNull();
+    expect(screen.getByRole("region", { name: "Today" })).toBeTruthy();
   });
 });

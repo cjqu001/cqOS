@@ -4,6 +4,8 @@
 // input that produces text; `interpret()` turns text into a command — no LLM or
 // cloud service needed.
 import type { AppEntry } from "./types";
+import { store } from "./store";
+import { openSideWindow, outlookUrl } from "./sideWindow";
 
 export interface CommandContext {
   navigate: (to: string) => void;
@@ -18,6 +20,7 @@ export interface CommandContext {
   toggleProjectsMinimal?: () => string;
   /** Open the Ideas panel. */
   openIdeas?: () => void;
+  openMindDump?: () => void;
   /** Save an idea straight away (voice), tagged with the current page. */
   addIdea?: (text: string) => string;
   /** Open the monthly reading (e.g. Monthly Motivation); null when none is set. */
@@ -165,29 +168,29 @@ export interface RouteDef {
 export const EDIT_SIDEBAR_EVENT = "cq:edit-sidebar";
 
 export const ROUTES: RouteDef[] = [
-  { path: "/", title: "Today", icon: "LayoutDashboard", section: "Command center", shortcut: "g h", phrases: ["home", "today", "dashboard", "start page", "main page", "command center"] },
-  { path: "/launcher", title: "App Launcher", icon: "LayoutGrid", section: "Command center", shortcut: "g l", phrases: ["launcher", "app launcher", "apps", "applications", "all apps"] },
+  { path: "/today", title: "Today", icon: "LayoutDashboard", section: "Command center", phrases: ["today", "today page", "command center", "daily dashboard", "my priorities"] },
+  { path: "/launcher", title: "App Launcher", icon: "LayoutGrid", section: "Command center", shortcut: "g l", phrases: ["home", "start page", "main page", "dashboard", "launcher", "app launcher", "apps", "applications", "all apps", "home dashboard", "homepage", "home page", "home server", "server dashboard", "nas dashboard", "my links", "my services", "service dashboard"] },
   { path: "/inbox", title: "GTD Inbox", icon: "Inbox", section: "Command center", shortcut: "g i", phrases: ["inbox", "gtd inbox", "gtd", "capture inbox", "in tray"] },
   { path: "/voice", title: "Voice Assistant", icon: "Mic", section: "Command center", shortcut: "g v", phrases: ["voice", "voice assistant", "assistant", "voice commands"] },
   { path: "/habits", title: "Habits", icon: "CheckCircle2", section: "Organize", phrases: ["habits", "habit tracker", "my habits"] },
   { path: "/tasks", title: "Tasks", icon: "ListChecks", section: "Organize", shortcut: "g t", phrases: ["tasks", "task list", "to do list", "todo list", "to dos", "next actions", "todos"] },
-  { path: "/projects", title: "Projects", icon: "FolderKanban", section: "Organize", shortcut: "g p", phrases: ["projects", "project list", "project management", "project board"] },
+  { path: "/projects", title: "Projects/To-Dos", icon: "FolderKanban", section: "Organize", shortcut: "g p", phrases: ["projects", "project list", "project management", "project board"] },
   { path: "/calendar", title: "Calendar", icon: "CalendarDays", section: "Organize", shortcut: "g c", phrases: ["calendar", "schedule", "agenda", "my schedule", "appointments"] },
   { path: "/email", title: "Email", icon: "Mail", section: "Organize", shortcut: "g e", phrases: ["email", "emails", "mail", "e mail", "email inbox", "unified email"] },
   { path: "/review", title: "Weekly Review", icon: "RotateCcw", section: "Organize", shortcut: "g w", phrases: ["weekly review", "review", "daily review", "my review"] },
   { path: "/finances", title: "Finances", icon: "Wallet", section: "Organize", phrases: ["finances", "financial dashboard", "finance", "money", "budget", "finance dashboard"] },
   { path: "/knowledge", title: "Knowledge Base", icon: "Gem", section: "Knowledge & research", shortcut: "g k", phrases: ["knowledge base", "knowledge", "notes", "my notes", "obsidian notes"] },
-  { path: "/research", title: "Research Hub", icon: "Microscope", section: "Knowledge & research", shortcut: "g r", phrases: ["research", "research hub", "my research", "literature"] },
+  { path: "/research", title: "Research", icon: "Microscope", section: "Knowledge & research", shortcut: "g r", phrases: ["research", "research hub", "my research", "literature"] },
   { path: "/writing", title: "Academic Writing", icon: "PenLine", section: "Knowledge & research", phrases: ["academic writing", "writing", "manuscript", "manuscripts", "editor", "my manuscript"] },
   { path: "/zotero", title: "Zotero", icon: "Library", section: "Knowledge & research", phrases: ["zotero", "references", "reference library", "citations", "zotero library"] },
+  { path: "/reading", title: "Reading List", icon: "BookMarked", section: "Knowledge & research", phrases: ["reading list", "my reading list", "read later", "saved articles", "chrome reading list", "things to read"] },
+  { path: "/books", title: "Books", icon: "BookOpen", section: "Knowledge & research", phrases: ["books", "my books", "book shelf", "bookshelf", "textbooks", "clinicalkey", "clinical key", "clinical key books", "e books", "ebooks"] },
   { path: "/files", title: "Files & NAS", icon: "HardDrive", section: "Apps & media", shortcut: "g f", phrases: ["files", "my files", "file manager", "documents", "nas files", "file browser"] },
   { path: "/media", title: "Media", icon: "Clapperboard", section: "Apps & media", shortcut: "g m", phrases: ["media", "media hub", "entertainment"] },
   { path: "/github", title: "GitHub", icon: "Github", section: "Apps & media", phrases: ["github activity", "repositories", "repos", "code projects"] },
-  { path: "/blog", title: "Blog & Website", icon: "Newspaper", section: "Apps & media", phrases: ["blog", "my blog", "blog drafts", "publishing", "posts"] },
   { path: "/map", title: "Ecosystem Map", icon: "Network", section: "System", phrases: ["ecosystem map", "ecosystem", "mind map", "map", "system map"] },
   { path: "/infra", title: "Infrastructure", icon: "Server", section: "System", phrases: ["infrastructure", "my infrastructure", "my servers", "servers", "network map", "my networks", "networks", "homelab", "home lab", "self hosted things", "self hosted services", "where things run"] },
   { path: "/architecture", title: "Architecture", icon: "Boxes", section: "System", phrases: ["architecture", "system architecture", "architecture diagram", "diagrams"] },
-  { path: "/roadmap", title: "Roadmap", icon: "Milestone", section: "System", phrases: ["roadmap", "development roadmap", "checklist", "development checklist"] },
   { path: "/settings", title: "Settings", icon: "Settings", section: "System", shortcut: "g s", phrases: ["settings", "preferences", "configuration", "options"] },
 ];
 
@@ -225,6 +228,36 @@ export function buildCommands(apps: AppEntry[]): Command[] {
         return ctx.logHabit(arg);
       },
     },
+    {
+      id: "act:mind-dump", title: "Tasks list (quick checklist)", group: "Actions", icon: "ListChecks", shortcut: "Alt D",
+      phrases: ["tasks list", "open tasks list", "my tasks list", "task list", "open task list", "quick tasks", "mind dump", "open mind dump", "my mind dump", "brain dump", "open brain dump", "scratch pad", "scratchpad"],
+      run: (ctx) => { ctx.openMindDump?.(); return "Opened Tasks list"; },
+    },
+    {
+      id: "act:outlook-side", title: "Open Outlook beside CQ OS", group: "Actions", icon: "Mail",
+      phrases: ["outlook side", "outlook beside", "open outlook beside", "open outlook side window", "outlook side window", "side outlook"],
+      run: () => { openSideWindow(outlookUrl(), "cqos-outlook"); return "Opened Outlook beside CQ OS"; },
+    },
+    {
+      id: "act:tasks-column", title: "Show or hide the Tasks column (Projects)", group: "Actions", icon: "PanelRightOpen",
+      phrases: ["tasks column", "toggle tasks column", "show tasks column", "hide tasks column", "show my tasks column", "hide my tasks column"],
+      run: (ctx) => {
+        const hide = !store.get("settings").mindDumpCollapsed;
+        store.set("settings", (s) => ({ ...s, mindDumpCollapsed: hide || undefined }));
+        if (!/^\/projects(\?|$)/.test(window.location.hash.slice(1))) ctx.navigate("/projects");
+        return hide ? "Tasks column hidden" : "Tasks column shown";
+      },
+    },
+    {
+      id: "act:export-projects", title: "Export projects (download a backup)", group: "Actions", icon: "Download",
+      phrases: ["export projects", "export my projects", "back up projects", "backup projects", "download projects", "project backup"],
+      run: (ctx) => { ctx.navigate("/projects?backup=export"); return "Downloading a backup of your projects"; },
+    },
+    {
+      id: "act:import-projects", title: "Import projects (from a backup file)", group: "Actions", icon: "Upload",
+      phrases: ["import projects", "import my projects", "restore projects", "load projects", "upload projects"],
+      run: (ctx) => { ctx.navigate("/projects?backup=import"); return "Choose a project backup to import"; },
+    },
     // Before capture, so "idea …" goes to Ideas rather than the GTD inbox.
     {
       id: "act:ideas", title: "Ideas (write one down)", group: "Actions", icon: "Lightbulb",
@@ -260,6 +293,16 @@ export function buildCommands(apps: AppEntry[]): Command[] {
       run: (ctx) => { ctx.navigate("/tasks?view=engage"); return "Showing suggested next actions"; },
     },
     {
+      id: "act:upcoming", title: "What’s coming up (tasks and shifts by day)", group: "Actions", icon: "CalendarDays",
+      phrases: ["what's coming up", "whats coming up", "upcoming", "upcoming tasks", "my upcoming tasks", "my plan", "plan for the week", "this week's tasks"],
+      run: (ctx) => { ctx.navigate("/tasks?view=upcoming"); return "Showing what’s coming up"; },
+    },
+    {
+      id: "act:share-days-off", title: "Share my days off (link for friends)", group: "Actions", icon: "Share2",
+      phrases: ["share my days off", "share my schedule", "share days off", "days off link", "send my schedule"],
+      run: (ctx) => { ctx.navigate("/calendar?share=1"); return "Opening your days-off link"; },
+    },
+    {
       id: "act:waiting", title: "What am I waiting on?", group: "Actions", icon: "Hourglass",
       phrases: ["what am i waiting on", "what am i waiting for", "waiting for", "waiting on", "waiting list"],
       run: (ctx) => { ctx.navigate("/tasks?view=waiting"); return "Showing waiting-for list"; },
@@ -267,7 +310,7 @@ export function buildCommands(apps: AppEntry[]): Command[] {
     {
       id: "act:briefing", title: "Start my day (briefing)", group: "Actions", icon: "Sunrise",
       phrases: ["start my day", "morning briefing", "briefing", "daily briefing", "read me my schedule", "read my schedule"],
-      run: (ctx) => { ctx.navigate("/?briefing=1"); return "Opened today's briefing"; },
+      run: (ctx) => { ctx.navigate("/today?briefing=1"); return "Opened today's briefing"; },
     },
     {
       id: "act:edit-sidebar", title: "Edit sidebar (pin, hide, reorder pages)", group: "Actions", icon: "Pencil",
@@ -289,12 +332,13 @@ export function buildCommands(apps: AppEntry[]): Command[] {
     {
       id: "act:google-calendar", title: "Show Google Calendar", group: "Actions", icon: "CalendarDays",
       phrases: ["google calendar", "open google calendar", "show google calendar", "show my google calendar"],
-      run: (ctx) => { ctx.navigate("/calendar?view=google"); return "Opened Google Calendar"; },
+      run: () => { window.open("https://calendar.google.com/calendar/r", "_blank", "noopener"); return "Opened Google Calendar"; },
     },
     {
       id: "act:residency-schedule", title: "Show residency schedule", group: "Actions", icon: "Stethoscope",
-      phrases: ["residency schedule", "show my residency schedule", "rotation schedule", "my rotations", "new innovations", "my shifts"],
-      run: (ctx) => { ctx.navigate("/calendar?view=residency"); return "Opened residency schedule"; },
+      phrases: ["residency schedule", "show my residency schedule", "rotation schedule", "my rotations", "rotations", "new innovations", "my shifts",
+        "block schedule", "intern year", "intern year schedule", "residency year", "year at a glance"],
+      run: (ctx) => { ctx.navigate("/calendar"); return "Opened residency schedule"; },
     },
     {
       id: "act:infra-projects", title: "Where do my projects run?", group: "Actions", icon: "Server",
@@ -310,6 +354,11 @@ export function buildCommands(apps: AppEntry[]): Command[] {
       id: "act:daily-review", title: "Start daily review", group: "Actions", icon: "Sun",
       phrases: ["daily review", "start daily review"],
       run: (ctx) => { ctx.navigate("/review?mode=daily"); return "Started daily review"; },
+    },
+    {
+      id: "act:sync-reading-list", title: "Import my Chrome reading list", group: "Actions", icon: "BookMarked",
+      phrases: ["import reading list", "sync reading list", "import my chrome reading list", "refresh reading list", "update reading list"],
+      run: (ctx) => { ctx.navigate("/reading?sync=1"); return "Importing your Chrome reading list"; },
     },
     {
       id: "act:monthly-review", title: "Start monthly review", group: "Actions", icon: "Calendar",

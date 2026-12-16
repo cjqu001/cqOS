@@ -32,7 +32,10 @@ export default defineConfig(({ mode }) => ({
   },
   server: {
     port: 5173,
-    proxy: { "/api": process.env.CQOS_API ?? "http://127.0.0.1:8000" },
+    allowedHosts: [".ts.net"], // the computer's Tailscale name, for opening the app on a phone
+    // Keep the address the browser used (the string shorthand would rewrite it), so the backend can tell
+    // another device from this computer: mail is for this computer only.
+    proxy: { "/api": { target: process.env.CQOS_API ?? "http://127.0.0.1:8000", changeOrigin: false } },
   },
   test: {
     environment: "jsdom",

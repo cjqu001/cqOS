@@ -61,7 +61,7 @@ export const ECOSYSTEM: EcoBranch[] = [
     { name: "Journal templates", lc: "future", desc: "Formatting + submission packages." },
   ] },
   { id: "projects", name: "Project Management", icon: "FolderKanban", to: "/projects", nodes: [
-    { name: "Projects module", lc: "phase1", desc: "List, kanban, timeline, calendar views.", to: "/projects" },
+    { name: "Projects module", lc: "phase1", desc: "Rapid-log board (default), cards, list, kanban, timeline, calendar.", to: "/projects" },
     { name: "Project dashboards", lc: "phase1", desc: "Outcome, next action, milestones, links.", to: "/projects/p1" },
     { name: "Shared workspaces", lc: "phase1", desc: "Concept + data model; accounts in Phase 4.", to: "/projects/p1" },
     { name: "Independent app", lc: "future", desc: "Can be split out as its own web app." },
@@ -70,10 +70,12 @@ export const ECOSYSTEM: EcoBranch[] = [
     { name: "Obsidian", lc: "external", desc: "Vault stays plain Markdown on disk.", to: "/knowledge" },
     { name: "Markdown notes", lc: "phase1", desc: "Notes, backlinks, tags.", to: "/knowledge" },
     { name: "Universal search", lc: "phase1", desc: "Ctrl+K across everything." },
+    { name: "Reading list", lc: "phase1", desc: "Chrome's Reading List, imported from the local profile.", to: "/reading" },
     { name: "Semantic search", lc: "future", desc: "Local embeddings (Phase 6)." },
   ] },
   { id: "files", name: "Files & NAS", icon: "HardDrive", to: "/files", nodes: [
     { name: "NAS", lc: "existing", desc: "Existing storage + services.", to: "/files" },
+    { name: "App launcher", lc: "phase1", desc: "Every linked service as tiles with live status; Edit to manage them.", to: "/launcher" },
     { name: "File inbox & tags", lc: "phase1", desc: "Sample index, suggestions, duplicates.", to: "/files" },
     { name: "NAS indexer", lc: "future", desc: "Read-only index (Phase 3)." },
     { name: "Paperless-ngx", lc: "future", desc: "Optional document OCR/management." },
@@ -93,7 +95,7 @@ export const ECOSYSTEM: EcoBranch[] = [
   { id: "ai", name: "Local AI", icon: "Brain", to: "/voice", nodes: [
     { name: "Voice navigation", lc: "phase1", desc: "Local Whisper → command registry.", to: "/voice" },
     { name: "faster-whisper", lc: "infrastructure", desc: "Speech recognition on your GPU/CPU (MIT)." },
-    { name: "Rule-based briefing", lc: "phase1", desc: "Morning briefing from local data.", to: "/" },
+    { name: "Rule-based briefing", lc: "phase1", desc: "Morning briefing from local data.", to: "/today" },
     { name: "Ollama / llama.cpp", lc: "future", desc: "Local LLM inference (Phase 6)." },
     { name: "Piper TTS", lc: "future", desc: "Local speech synthesis (Phase 7)." },
     { name: "MCP tools", lc: "future", desc: "Expose the command registry to agents." },

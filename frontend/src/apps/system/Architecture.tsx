@@ -1,4 +1,5 @@
 import { useSearchParams } from "react-router-dom";
+import { SystemTabs } from "./SystemMap";
 import { CollaborationDiagram, Flow, LayersDiagram, Sitemap, SubmapDiagram, SystemDiagram } from "../../components/diagrams";
 import { ECOSYSTEM } from "../../data/ecosystem";
 import { PageHead, Panel, Tabs } from "../../components/ui";
@@ -14,6 +15,7 @@ export default function Architecture() {
   const [apps] = useCollection("apps");
   return (
     <div className="page">
+      <SystemTabs />
       <PageHead title="Architecture" icon="Boxes" sub="How CQ OS fits together — hosting vs access, layers, collaboration boundaries and key workflows." />
       <Tabs value={tab} onChange={(t) => setParams({ tab: t })} items={[
         { id: "system", label: "System & devices" }, { id: "layers", label: "Layers" }, { id: "collaboration", label: "Collaboration" },

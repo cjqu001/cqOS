@@ -1,18 +1,20 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
+import { RouteTabs, WORK_TABS } from "../../components/RouteTabs";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Icon } from "../../components/Icon";
-import { Avatars, Bar, DueBadge, PageHead, Panel, Seg } from "../../components/ui";
-import { addDays, daysUntil, isoDate, parseDate, rel, shortDate, uid } from "../../core/dates";
+import { Avatars, Bar, DueBadge, Panel } from "../../components/ui";
+import { addDays, isoDate, parseDate, rel, shortDate, uid } from "../../core/dates";
 import { store, useCollection } from "../../core/store";
 import type { ProjectSort, ProjectStatus } from "../../core/types";
+import { ProjectBackup } from "./ProjectBackup";
 import { ProjectCards } from "./ProjectCards";
-import {
-  PROJECT_CATEGORIES, PROJECT_SORTS, applyImport, exportProjects, matchesProjectSearch, needsAttention, newProject, parseProjectImport,
-  projectProgress, sortProjects, type ImportResult,
-} from "./util";
+import { ProjectLog, type ProjectSelection } from "./ProjectLog";
+import { archiveProject, deleteProjects, needsAttention, newProject, projectProgress, sortProjects } from "./util";
 
-type View = "cards" | "list" | "kanban" | "timeline" | "calendar" | "attention";
-const VIEWS: View[] = ["cards", "list", "kanban", "timeline", "calendar", "attention"];
+type View = "log" | "cards" | "list" | "kanban" | "timeline" | "calendar" | "attention";
+const VIEWS: View[] = ["log", "cards", "list", "kanban", "timeline", "calendar", "attention"];
+/** Views whose projects can be ticked for bulk delete/archive. */
+const SELECTABLE: View[] = ["log", "cards", "list", "attention"];
 const STATUSES: { id: ProjectStatus; label: string }[] = [
   { id: "active", label: "Active" }, { id: "on-hold", label: "On hold" }, { id: "someday", label: "Someday" }, { id: "completed", label: "Completed" },
 ];
@@ -22,80 +24,65 @@ export default function Projects() {
   const [tasks] = useCollection("tasks");
   const [settings, setSettings] = useCollection("settings");
   const [params, setParams] = useSearchParams();
+  // "Export projects" / "Import projects" commands open the backup panel.
+  const backup = params.get("backup");
+  const closeBackup = () => setParams((p) => { const n = new URLSearchParams(p); n.delete("backup"); return n; }, { replace: true });
   const asView = (v: string | null | undefined) => (VIEWS.includes(v as View) ? (v as View) : undefined);
-  const view = asView(params.get("view")) ?? asView(settings.projectView) ?? "cards";
-  const setView = (v: View) => { setParams({ view: v }); setSettings((s) => ({ ...s, projectView: v })); };
+  const view = asView(params.get("view")) ?? asView(settings.projectsView) ?? "log";
   const sort: ProjectSort = settings.projectSort ?? "custom";
   const setSort = (v: ProjectSort) => setSettings((s) => ({ ...s, projectSort: v }));
-  const [query, setQuery] = useState("");
-  const [cat, setCat] = useState("all");
-  const [showDone, setShowDone] = useState(false);
-  const [showArchived, setShowArchived] = useState(false);
   const [groups] = useCollection("projectGroups");
-  const minimal = !!settings.projectsMinimal;
-  const [controlsOpen, setControlsOpen] = useState(false);
+  const isLog = view === "log";
+  // The rapid log is minimal by design.
+  const minimal = isLog || !!settings.projectsMinimal;
   const [editLayout, setEditLayout] = useState(false);
-  const showControls = !minimal || controlsOpen;
-  const filtersOn = !!query.trim() || cat !== "all" || showArchived || showDone;
   const [drag, setDrag] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
-  const [pending, setPending] = useState<ImportResult | null>(null);
-  const [confirmReplace, setConfirmReplace] = useState(false);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
+  // Multi-select: tick projects, then delete or archive them together without opening each one.
+  const [selecting, setSelecting] = useState(false);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [confirmBulk, setConfirmBulk] = useState(false);
+  const canSelect = SELECTABLE.includes(view);
+  const stopSelecting = () => { setSelecting(false); setPicked(new Set()); setConfirmBulk(false); };
 
+  // Completed projects show only on the Kanban board; archived ones never do.
   const filtered = sortProjects(projects.filter((p) =>
-    (cat === "all" || p.category === cat)
-    && (showDone || view === "kanban" || p.status !== "completed")
-    && (showArchived || p.status !== "archived")
-    && matchesProjectSearch(p, tasks, query)), tasks, sort);
-  const archivedCount = projects.filter((p) => p.status === "archived").length;
-
-  const exportJson = () => {
-    const url = URL.createObjectURL(new Blob([JSON.stringify(exportProjects(filtered, tasks, groups), null, 2)], { type: "application/json" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `cq-os-projects-${isoDate()}.json`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    setNotice({ ok: true, text: `Exported ${filtered.length} project${filtered.length === 1 ? "" : "s"} with their tasks.` });
-  };
-  const pickFile = async (f: File | undefined) => {
-    if (!f) return;
-    try {
-      setPending(parseProjectImport(JSON.parse(await f.text())));
-      setConfirmReplace(false);
-      setNotice(null);
-    } catch (e) {
-      setPending(null);
-      setNotice({ ok: false, text: `Couldn't import ${f.name}: ${e instanceof SyntaxError ? "it isn't valid JSON." : (e as Error).message}` });
-    } finally {
-      if (fileRef.current) fileRef.current.value = "";
-    }
-  };
-  const runImport = (mode: "merge" | "replace") => {
-    if (!pending) return;
-    const r = applyImport(store.get("projects"), store.get("tasks"), pending, mode, store.get("projectGroups"), () => uid("g"));
-    store.set("projectGroups", () => r.groups);
+    (view === "kanban" || p.status !== "completed") && p.status !== "archived"), tasks, sort);
+  // Only count ticks on projects still on screen.
+  const chosen = filtered.filter((p) => picked.has(p.id));
+  const select: ProjectSelection | undefined = selecting && canSelect ? {
+    ids: picked,
+    toggle: (id) => { setConfirmBulk(false); setPicked((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; }); },
+  } : undefined;
+  const chosenTasks = tasks.filter((t) => t.projectId && t.status !== "trash" && chosen.some((p) => p.id === t.projectId)).length;
+  const bulkDelete = () => {
+    const r = deleteProjects(store.get("projects"), store.get("tasks"), chosen.map((p) => p.id));
     store.set("tasks", () => r.tasks);
     store.set("projects", () => r.projects);
-    setNotice({ ok: true, text: `Imported ${pending.projects.length} project${pending.projects.length === 1 ? "" : "s"} and ${pending.tasks.length} task${pending.tasks.length === 1 ? "" : "s"} (${mode === "merge" ? "merged" : "replaced all"}).` });
-    setPending(null);
-    setConfirmReplace(false);
+    setNotice({ ok: true, text: `Deleted ${chosen.length} project${chosen.length === 1 ? "" : "s"}${chosenTasks ? `; ${chosenTasks} task${chosenTasks === 1 ? "" : "s"} moved to Trash` : ""}.` });
+    stopSelecting();
   };
-  const categories = Array.from(new Set([...PROJECT_CATEGORIES, ...projects.map((p) => p.category)]));
+  const bulkArchive = () => {
+    const ids = new Set(chosen.map((p) => p.id));
+    store.set("projects", (ps) => ps.map((p) => (ids.has(p.id) && p.status !== "archived" ? archiveProject(p) : p)));
+    setNotice({ ok: true, text: `Archived ${ids.size} project${ids.size === 1 ? "" : "s"}.` });
+    stopSelecting();
+  };
 
   const create = () => {
     const minOrder = Math.min(0, ...projects.map((p, i) => p.order ?? i));
-    const p = newProject({ id: uid("p"), outcome: "Describe the desired outcome", category: cat === "all" ? "Personal" : cat, start: rel(0), deadline: rel(30), order: minOrder - 1 });
+    const p = newProject({ id: uid("p"), outcome: "Describe the desired outcome", category: "Personal", start: rel(0), deadline: rel(30), order: minOrder - 1 });
     setProjects((ps) => [...ps, p]);
     navigate(`/projects/${p.id}?edit=1`);
   };
 
   let body: React.ReactNode;
-  if (view === "cards") {
-    body = <ProjectCards projects={filtered} tasks={tasks} groups={groups} query={query} sort={sort} onSortCustom={() => setSort("custom")} minimal={minimal} editLayout={editLayout} onDoneLayout={() => setEditLayout(false)} />;
+  if (isLog) {
+    body = <ProjectLog projects={filtered} tasks={tasks} groups={groups} query="" onNewProject={create} select={select} />;
+  } else if (view === "cards") {
+    body = <ProjectCards projects={filtered} tasks={tasks} groups={groups} query="" sort={sort} onSortCustom={() => setSort("custom")} minimal={minimal} editLayout={editLayout} onDoneLayout={() => setEditLayout(false)} select={select} />;
   } else if (view === "kanban") {
     body = (
       <div className="kanban">
@@ -171,13 +158,14 @@ export default function Projects() {
       <Panel title={view === "attention" ? "Projects requiring attention" : "All projects"} icon="FolderKanban" flush>
         <div style={{ overflowX: "auto" }}>
           <table className="small" style={{ width: "100%", borderCollapse: "collapse", minWidth: 900 }}>
-            <thead><tr className="tiny muted" style={{ textAlign: "left" }}>{["Project", "Category", "Status", "Next action", "Progress", "Deadline", "Team", ""].map((h) => <th key={h} style={{ padding: "6px 12px", fontWeight: 600 }}>{h}</th>)}</tr></thead>
+            <thead><tr className="tiny muted" style={{ textAlign: "left" }}>{select && <th style={{ width: 32 }} />}{["Project", "Category", "Status", "Next action", "Progress", "Deadline", "Team", ""].map((h) => <th key={h} style={{ padding: "6px 12px", fontWeight: 600 }}>{h}</th>)}</tr></thead>
             <tbody>
               {list.map((p) => {
                 const nextA = tasks.find((t) => t.projectId === p.id && t.status === "next");
                 const att = needsAttention(p, tasks);
                 return (
-                  <tr key={p.id} style={{ borderTop: "1px solid var(--border)" }}>
+                  <tr key={p.id} style={{ borderTop: "1px solid var(--border)" }} className={select?.ids.has(p.id) ? "selected" : undefined}>
+                    {select && <td style={{ padding: "7px 0 7px 12px" }}><input type="checkbox" className="select-box" checked={select.ids.has(p.id)} onChange={() => select.toggle(p.id)} aria-label={`Select ${p.name}`} /></td>}
                     <td style={{ padding: "7px 12px" }}><div className="row"><i className="dot" style={{ background: p.color }} /><Link to={`/projects/${p.id}`} style={{ fontWeight: 600, color: "var(--text)" }}>{p.name}</Link>{p.shared && <span className="badge blue">Shared</span>}</div><div className="tiny muted truncate" style={{ maxWidth: 360 }}>{p.outcome}</div></td>
                     <td style={{ padding: "7px 12px" }}>{p.category}</td>
                     <td style={{ padding: "7px 12px" }}><span className={`badge ${p.status === "active" ? "green" : p.status === "completed" ? "" : "amber"}`}>{p.status}</span></td>
@@ -196,88 +184,63 @@ export default function Projects() {
     );
   }
 
-  const active = projects.filter((p) => p.status === "active");
   return (
     <div className="page">
-      <PageHead title="Projects" icon="FolderKanban"
-        sub={minimal ? undefined : `${active.length} active · ${projects.filter((p) => p.shared).length} shared workspaces · ${projects.filter((p) => needsAttention(p, tasks).length).length} need attention`}
-        actions={<>
-          {minimal && (
-            <button className={`btn btn-ghost${controlsOpen ? " on" : ""}`} aria-expanded={controlsOpen} onClick={() => setControlsOpen((v) => !v)} title="Show or hide views, filters, order, import and export">
-              <Icon name={controlsOpen ? "ChevronDown" : "ChevronRight"} size={14} />Controls{!controlsOpen && filtersOn ? " · filtered" : ""}
-            </button>
-          )}
-          <button className={`btn btn-ghost${minimal ? " on" : ""}`} aria-pressed={minimal} onClick={() => { setSettings((s) => ({ ...s, projectsMinimal: !minimal })); setControlsOpen(false); }}
-            title={minimal ? "Show stats, toolbar and side panel again" : "Hide stats, toolbar and side panel"}>
-            <Icon name={minimal ? "LayoutDashboard" : "Minimize2"} size={14} />{minimal ? "Full view" : "Minimal"}
+      <RouteTabs tabs={WORK_TABS} />
+      <h1 className="sr-only">Projects</h1>
+      <div className="proj-bar">
+        <span className="spacer" />
+        {!isLog && <button className={`btn btn-ghost${minimal ? " on" : ""}`} aria-pressed={minimal} onClick={() => setSettings((s) => ({ ...s, projectsMinimal: !minimal }))}
+          title={minimal ? "Show card notes, progress and the side panel again" : "Hide card notes, progress and the side panel"}>
+          <Icon name={minimal ? "LayoutDashboard" : "Minimize2"} size={14} />{minimal ? "Full view" : "Minimal"}
+        </button>}
+        {view === "cards" && (
+          <button className={`btn btn-ghost${editLayout ? " on" : ""}`} aria-pressed={editLayout} title="Card sizes, pins, columns and drag handles"
+            onClick={() => { if (!editLayout) setSort("custom"); setEditLayout((v) => !v); }}>
+            <Icon name="LayoutDashboard" size={14} />{editLayout ? "Done editing" : "Edit layout"}
           </button>
-          {view === "cards" && (
-            <button className={`btn btn-ghost${editLayout ? " on" : ""}`} aria-pressed={editLayout} title="Card sizes, pins, columns and drag handles"
-              onClick={() => { if (!editLayout) setSort("custom"); setEditLayout((v) => !v); }}>
-              <Icon name="LayoutDashboard" size={14} />{editLayout ? "Done editing" : "Edit layout"}
-            </button>
-          )}
-          <button className="btn btn-primary" onClick={create}><Icon name="Plus" size={14} />New project</button>
-        </>} />
-      {!minimal && <div className="grid cols-4" style={{ marginBottom: 12 }}>
-        {[
-          { l: "Active projects", v: active.length, i: "FolderKanban" },
-          { l: "Milestones next 30 days", v: projects.flatMap((p) => p.milestones).filter((m) => !m.done && daysUntil(m.date) >= 0 && daysUntil(m.date) <= 30).length, i: "Milestone" },
-          { l: "Without next action", v: active.filter((p) => !tasks.some((t) => t.projectId === p.id && t.status === "next")).length, i: "Compass" },
-          { l: "Collaborators", v: new Set(projects.flatMap((p) => p.collaborators)).size, i: "Users" },
-        ].map((k) => <div key={k.l} className="panel" style={{ padding: 12 }}><div className="row"><Icon name={k.i} size={16} className="muted" /><div className="kpi"><b>{k.v}</b><span>{k.l}</span></div></div></div>)}
-      </div>}
-      {showControls && <div className="row wrap" style={{ marginBottom: 12 }}>
-        <Seg label="Project view" value={view} onChange={setView} items={[
-          { id: "cards", label: "Cards", icon: "LayoutDashboard" }, { id: "list", label: "List", icon: "List" }, { id: "kanban", label: "Kanban", icon: "LayoutGrid" }, { id: "timeline", label: "Timeline", icon: "Milestone" },
-          { id: "calendar", label: "Calendar", icon: "CalendarDays" }, { id: "attention", label: "Needs attention", icon: "AlertTriangle" },
-        ]} />
-        <select className="select" style={{ width: 200 }} value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Category"><option value="all">All categories</option>{categories.map((c) => <option key={c}>{c}</option>)}</select>
-        {view !== "kanban" && <label className="check small"><input type="checkbox" checked={showDone} onChange={(e) => setShowDone(e.target.checked)} />Show completed</label>}
-        <input className="input grow" style={{ minWidth: 160, maxWidth: 360 }} type="search" placeholder="Search projects and tasks…" aria-label="Search projects" value={query} onChange={(e) => setQuery(e.target.value)} />
-        {view !== "kanban" && (
-          <label className="check small" title={view === "calendar" || view === "timeline" ? "Order applies to Cards and List" : undefined}>
-            Order
-            <select className="select" style={{ width: 130 }} value={sort} onChange={(e) => setSort(e.target.value as ProjectSort)} aria-label="Order projects by">
-              {PROJECT_SORTS.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
-            </select>
-          </label>
         )}
-        <label className="check small"><input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} />Show archived{archivedCount ? ` (${archivedCount})` : ""}</label>
-        <span className="row" style={{ gap: 6 }}>
-          <button className="btn" onClick={() => fileRef.current?.click()} title="Import a CQ OS or Project Manager JSON backup"><Icon name="Upload" size={14} />Import</button>
-          <button className="btn" onClick={exportJson} title="Download the visible projects and their tasks as JSON"><Icon name="Download" size={14} />Export</button>
-        </span>
-      </div>}
-      <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={(e) => pickFile(e.target.files?.[0])} aria-label="Import file" />
+        {(view === "cards" || isLog) && (
+          <button className={`btn btn-ghost${settings.mindDumpCollapsed ? "" : " on"}`} aria-pressed={!settings.mindDumpCollapsed}
+            title={settings.mindDumpCollapsed ? "Show the Tasks column on the right" : "Hide the Tasks column"}
+            onClick={() => setSettings((s) => ({ ...s, mindDumpCollapsed: s.mindDumpCollapsed ? undefined : true }))}>
+            <Icon name={settings.mindDumpCollapsed ? "PanelRightOpen" : "PanelRightClose"} size={14} />Tasks
+          </button>
+        )}
+        {canSelect && (
+          <button className={`btn btn-ghost${selecting ? " on" : ""}`} aria-pressed={selecting} title="Tick several projects, then delete or archive them"
+            onClick={() => (selecting ? stopSelecting() : (setSelecting(true), setEditLayout(false)))}>
+            <Icon name="ListChecks" size={14} />{selecting ? "Done selecting" : "Select"}
+          </button>
+        )}
+        <button className="btn btn-primary" onClick={create}><Icon name="Plus" size={14} />New project</button>
+      </div>
+      {(backup === "export" || backup === "import") && <ProjectBackup key={backup} mode={backup} onClose={closeBackup} />}
       {notice && (
         <div className={`confirm-strip import-panel${notice.ok ? " ok" : ""}`} role="status">
           <span className="grow">{notice.text}</span>
           <button className="icon-btn sm" onClick={() => setNotice(null)} aria-label="Dismiss"><Icon name="X" size={14} /></button>
         </div>
       )}
-      {pending && (
-        <Panel title={`Import from ${pending.format} backup`} icon="Upload" className="import-panel">
-          <p className="small" style={{ marginTop: 0 }}>
-            Found <b>{pending.projects.length}</b> project{pending.projects.length === 1 ? "" : "s"} with <b>{pending.tasks.length}</b> task{pending.tasks.length === 1 ? "" : "s"}
-            {" "}({pending.projects.filter((p) => projects.some((x) => x.id === p.id)).length} already here).
-          </p>
-          <ul className="tiny muted" style={{ margin: "0 0 10px", paddingLeft: 18 }}>
-            <li><b>Merge</b> adds new projects and updates ones that are already here. Nothing else changes.</li>
-            <li><b>Replace all</b> makes this file your whole project list. Projects not in it are removed and their tasks go to Trash.</li>
-          </ul>
-          {confirmReplace
-            ? <div className="confirm-strip">
-                <span className="grow">Replace all {projects.length} current projects? Export them first if you might want them back.</span>
-                <button className="btn" onClick={() => setConfirmReplace(false)} autoFocus>Back</button>
-                <button className="btn btn-danger" onClick={() => runImport("replace")}>Replace all</button>
-              </div>
-            : <div className="row">
-                <button className="btn btn-primary" onClick={() => runImport("merge")}>Merge</button>
-                <button className="btn btn-danger" onClick={() => setConfirmReplace(true)}>Replace all…</button>
-                <button className="btn btn-ghost" onClick={() => setPending(null)}>Cancel</button>
-              </div>}
-        </Panel>
+      {select && (
+        <div className={`select-bar${confirmBulk ? " confirming" : ""}`} role="toolbar" aria-label="Selected projects">
+          {confirmBulk
+            ? <>
+                <span className="grow" role="alert">Delete {chosen.length} project{chosen.length === 1 ? "" : "s"}{chosenTasks ? ` and move ${chosenTasks} task${chosenTasks === 1 ? "" : "s"} to Trash` : ""}? This can't be undone.</span>
+                <button className="btn" onClick={() => setConfirmBulk(false)} autoFocus>Cancel</button>
+                <button className="btn btn-danger" onClick={bulkDelete}>Delete {chosen.length}</button>
+              </>
+            : <>
+                <b className="small">{chosen.length} selected</b>
+                <span className="tiny muted grow">Click projects to tick them.</span>
+                <button className="btn btn-sm" onClick={() => setPicked(chosen.length === filtered.length ? new Set() : new Set(filtered.map((p) => p.id)))}>
+                  {chosen.length === filtered.length && filtered.length ? "Clear all" : "Select all"}
+                </button>
+                <button className="btn btn-sm" disabled={!chosen.length} onClick={bulkArchive}><Icon name="Archive" size={13} />Archive</button>
+                <button className="btn btn-sm btn-danger" disabled={!chosen.length} onClick={() => setConfirmBulk(true)}><Icon name="Trash2" size={13} />Delete…</button>
+                <button className="btn btn-sm btn-ghost" onClick={stopSelecting}>Cancel</button>
+              </>}
+        </div>
       )}
       {body}
     </div>

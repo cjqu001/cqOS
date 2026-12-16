@@ -56,3 +56,12 @@
 
 ## ADR-013 Don’t guess URLs of self-hosted apps
 **Why:** The handoff says not to assume names or URLs. Self-hosted tiles ship with blank URLs and a visible “Set URL” prompt; public services use their standard addresses.
+
+## ADR-014 Tasks sync one by one, newest edit wins
+**Why:** A phone and a desktop edit the same list, sometimes offline. Saving the whole list would let the last device erase the other's work. Each task carries `updatedAt` (content) and `rankedAt` (position), so a reorder and an edit don't fight. A device sends only what it changed, and deletions are recorded for a year (`<key>__gone`) so an old device can't bring a task back. The backend merges in one transaction and treats times in the future as now. Full CRDTs were rejected: more machinery than one person's list needs.
+
+## ADR-015 Tasks know nothing about Google
+**Why:** Google Calendar is used now and will be replaced. Tasks store a plain local day, time, time zone and an iCalendar repeat rule, which any calendar understands. Calendars sit behind `CalendarSource` (`core/calendar.ts`); replacing Google means adding a source, not changing tasks. When live sync is built, the link between a task and a Google event (event id, sync token) belongs in the backend beside the credentials, never on the task. CQ OS stays the source of truth for tasks, and the calendar for its own events.
+
+## ADR-016 The shared schedule is a generated page, not a shared calendar
+**Why:** Google can't share a calendar that was added by link, which is how New Innovations gets into Google. Handing out the New Innovations link would give away every shift and workplace, and can't be taken back person by person. So CQ OS publishes its own page with only off / working / nights per day. It lives in its own private GitHub repository with a public Pages site: always reachable, free, no open port on the home computer, and no public history of past schedules. Where New Innovations is unclear, the page says "working" or "not posted yet" and never promises a day off.

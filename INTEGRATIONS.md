@@ -31,7 +31,8 @@ Every registered app already gets the voice command “open …” regardless of
 |---|---|---|---|---|
 | Habit tracker | ✅ Live: read (`GET /api/integrations/habits` → tracker `GET /api/year/<y>`) and log (`POST /api/integrations/habits/day` → tracker `POST /api/day`, validated: one habit, one day, value / missed / clear); mock in the public demo | Quick-add sums onto the day and writes through `/api/day`; profile chosen in Settings → Integrations | 2 | — (URL comes from the launcher tile, or `CQOS_HABITS_URL`) |
 | Financial dashboard | 🔵 Link | Optional read-only summary endpoint | 2 | App URL |
-| Google Calendar | 🟠 Mock | Calendar API (OAuth, your own Google Cloud client) or CalDAV/Radicale | 2 | Create OAuth client (free) |
+| Google Calendar | 🟠 Events mocked; 🔵 *Add to Google Calendar* link on tasks | Calendar API (OAuth, your own Google Cloud client) or CalDAV/Radicale | 2 | Create OAuth client (free) |
+| Days-off page (GitHub Pages) | ✅ Optional, off by default: publishes off/working/nights per day | Private repository `days-off`, updated through the GitHub CLI’s sign-in | — | Press *Create public link* |
 | Gmail | 🟠 Mock | Gmail API (OAuth) · IMAP fallback | 2 | Same OAuth client |
 | Outlook × 5 | 🟠 Mock | Microsoft Graph per account (mail + calendar) | 2 | App registration; **institutional tenants may require IT admin consent** |
 | WhatsApp | 🔵 Link | No official personal API — link to WhatsApp Web | — | — |

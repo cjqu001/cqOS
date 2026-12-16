@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="color-scheme" content="light dark">
+<meta property="og:title" content="{{NAME}}’s days off">
+<meta property="og:description" content="Which days are free, working or on nights.">
+<title>{{NAME}}’s days off</title>
+<style>
+:root { --bg:#f5f6f4; --card:#fff; --ink:#1c2321; --soft:#5b6663; --line:#dfe3e0; --off:#0f766e; --off-ink:#fff; --night:#3f3d8f; --night-bg:#e6e6f7; --after-bg:#f3ecdc; --after:#75570f; }
+@media (prefers-color-scheme: dark) { :root { --bg:#121716; --card:#1b2220; --ink:#e8edeb; --soft:#9aa7a3; --line:#2e3835; --off:#2dd4bf; --off-ink:#06302b; --night:#bdbcf5; --night-bg:#2a2a4d; --after-bg:#37301d; --after:#e6cb85; } }
+* { box-sizing:border-box; margin:0; }
+body { background:var(--bg); color:var(--ink); font:16px/1.45 -apple-system, "Segoe UI", Roboto, system-ui, sans-serif; padding:24px 16px calc(32px + env(safe-area-inset-bottom)); }
+main { max-width:460px; margin:0 auto; }
+h1 { font-size:17px; font-weight:600; color:var(--soft); }
+.now { font-size:30px; line-height:1.2; font-weight:700; letter-spacing:-.01em; margin:4px 0 2px; text-wrap:balance; }
+.sub { color:var(--soft); }
+h2 { font-size:17px; margin:28px 0 8px; }
+ul { list-style:none; padding:0; background:var(--card); border:1px solid var(--line); border-radius:12px; }
+li { display:flex; justify-content:space-between; gap:12px; padding:12px 14px; border-top:1px solid var(--line); }
+li:first-child { border-top:0; }
+li b { font-weight:600; }
+li span { color:var(--soft); white-space:nowrap; }
+button { font:inherit; color:inherit; background:none; border:0; cursor:pointer; }
+#more { color:var(--off); font-weight:600; padding:12px 14px; min-height:44px; }
+.grid { display:grid; grid-template-columns:repeat(7, 1fr); gap:4px; }
+.grid i { font-style:normal; font-size:12px; color:var(--soft); text-align:center; }
+.d { aspect-ratio:1; min-height:44px; width:100%; border-radius:10px; display:grid; place-items:center; font-variant-numeric:tabular-nums; border:1px solid transparent; padding:0; }
+.past { color:var(--soft); opacity:.45; }
+.off { background:var(--off); color:var(--off-ink); font-weight:700; }
+.work { background:var(--card); border:1px solid var(--line); }
+.key .work { border-color:var(--soft); }
+.night { background:var(--night-bg); color:var(--night); }
+.after { background:var(--after-bg); color:var(--after); }
+.unknown { border:1px dashed var(--soft); color:var(--soft); }
+.d[aria-pressed=true], button:focus-visible { outline:3px solid var(--ink); outline-offset:1px; }
+.key { display:flex; flex-wrap:wrap; gap:6px 14px; font-size:14px; color:var(--soft); margin-top:4px; }
+.key span { display:inline-flex; align-items:center; gap:6px; }
+.key em { width:14px; height:14px; border-radius:4px; }
+#pick { position:sticky; bottom:calc(12px + env(safe-area-inset-bottom)); margin-top:16px; background:var(--ink); color:var(--bg); border-radius:12px; padding:12px 14px; }
+#pick:empty { display:none; }
+footer { margin-top:28px; font-size:14px; color:var(--soft); }
+.old { color:var(--after); background:var(--after-bg); border-radius:10px; padding:10px 12px; margin-top:14px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>{{NAME}}’s days off</h1>
+  <p class="now" id="now"></p>
+  <p class="sub" id="sub"></p>
+  <p class="old" id="old" hidden></p>
+  <h2>Coming up</h2>
+  <ul id="list"></ul>
+  <div id="months"></div>
+  <p id="pick" role="status"></p>
+  <footer id="foot"></footer>
+  <noscript>Turn on JavaScript to see the calendar.</noscript>
+</main>
+<script id="data" type="application/json">{{DATA}}</script>
+<script>
+(function () {
+  var data = JSON.parse(document.getElementById("data").textContent);
+  var $ = function (id) { return document.getElementById(id); };
+  var at = function (s) { var p = s.split("-"); return new Date(+p[0], p[1] - 1, +p[2]); };
+  var iso = function (d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+  var plus = function (s, n) { var d = at(s); d.setDate(d.getDate() + n); return iso(d); };
+  var fmt = function (s, o) { return at(s).toLocaleDateString("en-US", o); };
+  var short = function (s) { return fmt(s, { weekday: "short", month: "short", day: "numeric" }); };
+  var long = function (s) { return fmt(s, { weekday: "long", month: "long", day: "numeric" }); };
+  var today = iso(new Date());
+  var NAMES = { off: "Off", work: "Working", night: "Night shift", after: "After a night shift", unknown: "Not posted yet" };
+  var days = {}, order = [];
+  data.days.forEach(function (d) { days[d[0]] = { kind: d[1], text: d[2] }; if (d[0] >= today) order.push(d[0]); });
+  var say = function (s) {
+    var d = days[s]; if (!d) return "Not posted yet";
+    return d.text ? ((d.kind === "work" ? "Working " : "") + d.text).replace(/ (AM|PM)/g, "\u00a0$1") : NAMES[d.kind];
+  };
+
+  var runs = [];
+  order.forEach(function (s) {
+    if (days[s].kind !== "off") return;
+    var r = runs[runs.length - 1];
+    if (r && plus(r.to, 1) === s) { r.to = s; r.n++; } else runs.push({ from: s, to: s, n: 1 });
+  });
+
+  var t = days[today], next = runs[0];
+  var when = function (s) { return s === plus(today, 1) ? "tomorrow" : "on " + long(s); };
+  if (t && t.kind === "off") {
+    $("now").textContent = "Off today";
+    $("sub").textContent = next.n > 1 ? "Free through " + long(next.to) : runs[1] ? "Next day off after this is " + long(runs[1].from) : "";
+  } else {
+    $("now").textContent = next ? "Off " + when(next.from) : "No days off posted yet";
+    $("sub").textContent = "Today: " + say(today).replace(/^./, function (c) { return c.toLowerCase(); });
+  }
+  var age = data.updated ? Math.round((at(today) - at(data.updated)) / 864e5) : 0;
+  if (age > 7) { $("old").hidden = false; $("old").textContent = "This page is " + age + " days old, so check with me before making plans."; }
+
+  var list = function (all) {
+    $("list").textContent = "";
+    if (!runs.length) { var e = document.createElement("li"); e.textContent = "Nothing posted yet."; $("list").append(e); }
+    runs.slice(0, all ? runs.length : 5).forEach(function (r) {
+      var li = document.createElement("li"), b = document.createElement("b"), s = document.createElement("span");
+      b.textContent = r.n > 1 ? short(r.from) + " – " + short(r.to) : short(r.from);
+      s.textContent = r.n > 1 ? r.n + " days" : "1 day";
+      li.append(b, s); $("list").append(li);
+    });
+    if (!all && runs.length > 5) {
+      var m = document.createElement("button"); m.id = "more"; m.textContent = "Show all " + runs.length;
+      m.onclick = function () { list(true); };
+      $("list").append(m);
+    }
+  };
+  list(false);
+
+  var end = data.days.length ? data.days[data.days.length - 1][0] : today, m = at(today); m.setDate(1);
+  var first = true;
+  while (iso(m) <= end) {
+    var h = document.createElement("h2"); h.textContent = m.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+    var g = document.createElement("div"); g.className = "grid";
+    ["S", "M", "T", "W", "T", "F", "S"].forEach(function (x) { var i = document.createElement("i"); i.textContent = x; i.setAttribute("aria-hidden", "true"); g.append(i); });
+    for (var k = 0; k < m.getDay(); k++) g.append(document.createElement("span"));
+    for (var d = new Date(m); d.getMonth() === m.getMonth(); d.setDate(d.getDate() + 1)) {
+      var s = iso(d), c;
+      if (s < today) { c = document.createElement("span"); c.className = "d past"; }
+      else {
+        c = document.createElement("button"); c.type = "button"; c.className = "d " + (days[s] ? days[s].kind : "unknown");
+        c.setAttribute("aria-label", long(s) + ": " + say(s)); c.setAttribute("aria-pressed", "false"); c.dataset.s = s;
+      }
+      c.textContent = d.getDate(); g.append(c);
+    }
+    $("months").append(h);
+    if (first) {
+      var key = document.createElement("p"); key.className = "key"; key.style.marginBottom = "10px";
+      Object.keys(NAMES).forEach(function (n) { var sp = document.createElement("span"), em = document.createElement("em"); em.className = n; sp.append(em, NAMES[n]); key.append(sp); });
+      $("months").append(key); first = false;
+    }
+    $("months").append(g);
+    m = new Date(m.getFullYear(), m.getMonth() + 1, 1);
+  }
+  $("months").onclick = function (e) {
+    var b = e.target.closest("button[data-s]"); if (!b) return;
+    document.querySelectorAll(".d[aria-pressed=true]").forEach(function (x) { x.setAttribute("aria-pressed", "false"); });
+    b.setAttribute("aria-pressed", "true"); $("pick").textContent = long(b.dataset.s) + ": " + say(b.dataset.s);
+  };
+  $("foot").textContent = (data.updated ? "Updated " + long(data.updated) + ". " : "") + "Schedules change, so check with me before making plans.";
+})();
+</script>
+</body>
+</html>
