@@ -105,7 +105,9 @@ class FakeGitHub:
         return {"description": self.repos[name]} if name in self.repos else None
 
 
-def test_page_says_nothing_about_where_or_what(client):
+def test_page_says_nothing_about_where_or_what(client, monkeypatch):
+    real = share.days
+    monkeypatch.setattr(share, "days", lambda *a, **k: real(*a, **{**k, "zone": ZONE}))  # CI runs in UTC
     storage.put(share.DOC, {"name": "<b>CQ</b>"})
     page = client.get("/api/share/schedule/page").text
     for secret in ("Some Hospital", "MED Admitter", "Night Float", "new-innov", "<b>CQ"):
