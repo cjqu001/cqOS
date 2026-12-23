@@ -194,6 +194,7 @@ Phase 1 Foundation ✅ → 2 Daily organization → 3 Knowledge & research → 4
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Layers, modules, data flow, hosting vs access |
 | [ECOSYSTEM.md](ECOSYSTEM.md) | Every existing and proposed application |
 | [INTEGRATIONS.md](INTEGRATIONS.md) | Adapter contract, mock vs live, per-service plan |
+| [CHATGPT_INTEGRATION.md](CHATGPT_INTEGRATION.md) · [MCP_MODULES.md](MCP_MODULES.md) | Tasks and habits in ChatGPT: setup, safety, adding modules |
 | [APPLICATION_REGISTRY.md](APPLICATION_REGISTRY.md) | Launcher data model and how to add apps |
 | [PROJECT_MANAGEMENT.md](PROJECT_MANAGEMENT.md) | Project module, views, data model |
 | [ACADEMIC_WRITING.md](ACADEMIC_WRITING.md) | Writing app design and technology evaluation |

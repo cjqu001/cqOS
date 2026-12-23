@@ -9,6 +9,7 @@ import { store, useCollection, useSettings } from "../core/store";
 import { useBackend, waitingChanges } from "../core/backend";
 import { usePhone } from "../core/usePhone";
 import { AddSheet } from "./AddSheet";
+import { TopbarSlot } from "./TopbarActions";
 import { searchAll } from "../core/search";
 import { IdeasPanel } from "./IdeasPanel";
 import { ProfileSwitcher, initials } from "./ProfileSwitcher";
@@ -25,7 +26,9 @@ export function Shell({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useSettings();
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
-  useEffect(() => setMobileOpen(false), [location.pathname]);
+  const content = useRef<HTMLElement>(null);
+  // Each page opens at its top: the scroll area is shared, so it would keep the last page's position.
+  useEffect(() => { setMobileOpen(false); if (content.current) content.current.scrollTop = 0; }, [location.pathname]);
 
   useEffect(() => {
     const apply = () => {
@@ -46,7 +49,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <div className="main-col">
         <Topbar onMenu={() => setMobileOpen((v) => !v)} />
         <div className="main-row">
-          <main id="main" className="content" tabIndex={-1}>{children}</main>
+          <main ref={content} id="main" className="content" tabIndex={-1}>{children}</main>
           {settings.contextPanel && !(settings.projectsMinimal && location.pathname.startsWith("/projects")) && <ContextPanel />}
         </div>
       </div>
@@ -193,7 +196,7 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
             <button className="btn btn-sm" onClick={() => { save(RESET_NAV); setConfirmReset(false); }}>Restore</button>
             <button className="btn btn-sm btn-ghost" onClick={() => setConfirmReset(false)}>Cancel</button>
           </> : <>
-            <button className="btn btn-sm btn-ghost" onClick={() => setConfirmReset(true)} title="App Launcher, Projects, Knowledge Base"><Icon name="RotateCcw" size={13} />Restore defaults</button>
+            <button className="btn btn-sm btn-ghost" onClick={() => setConfirmReset(true)} title="App Launcher, Projects, Tasks, Knowledge Base"><Icon name="RotateCcw" size={13} />Restore defaults</button>
             <button className="btn btn-sm btn-primary" onClick={() => { setEditing(false); setConfirmReset(false); }}>Done</button>
           </>}
         </div>
@@ -229,6 +232,7 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
         <span>Search, open apps, run commands…</span>
         <Kbd k="Ctrl K" />
       </button>
+      <TopbarSlot />
       {SHOW_TOPBAR_DOCK && <>
       <div className="dock-sep" />
       <nav className="dock" aria-label="Pinned applications">

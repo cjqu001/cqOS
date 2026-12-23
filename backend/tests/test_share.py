@@ -56,10 +56,10 @@ def test_nights_and_the_morning_after():
         local("2026-12-16", "09:00", "17:00", "Post Call"), local("2026-12-16", "12:30", "13:30", "Meeting"),
         local("2026-12-18", "07:30", "07:30", "L&D 24hr", 1),
     ])
-    assert k["12-14"] == ("night", "8 AM – 10 AM, then night shift 8 PM – 8 AM")
+    assert k["12-14"] == ("both", "8 AM – 10 AM, then night shift 8 PM – 8 AM")
     assert k["12-15"] == ("night", "Night shift 8 PM – 8 AM")
     assert k["12-16"] == ("after", "Done at 8 AM after a night shift")
-    assert k["12-18"] == ("night", "24-hour shift from 7:30 AM")
+    assert k["12-18"] == ("both", "24-hour shift from 7:30 AM")
 
 
 def test_morning_after_a_24_hour_shift():

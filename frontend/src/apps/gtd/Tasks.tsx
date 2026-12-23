@@ -17,8 +17,6 @@ import type { Energy, Task } from "../../core/types";
 import { CONTEXTS } from "./Inbox";
 import { outsideProjects } from "../../core/taskScope";
 
-type View = "next" | "upcoming" | "engage" | "important" | "waiting" | "scheduled" | "deadlines" | "someday" | "reference" | "done";
-
 /** Engage: rank next actions by fit (context, time, energy) and urgency. Pure, testable. */
 export function rankForEngage(tasks: Task[], f: { context: string; minutes: number; energy: Energy }): { task: Task; score: number; why: string[] }[] {
   const energyRank: Record<Energy, number> = { low: 0, medium: 1, high: 2 };
@@ -73,15 +71,6 @@ function TodoList({ title, open, done, showProject, extra }: {
   );
 }
 
-const MORE_VIEWS: { id: View; label: string; icon: string }[] = [
-  { id: "engage", label: "What next?", icon: "Compass" },
-  { id: "waiting", label: "Waiting for", icon: "Hourglass" },
-  { id: "deadlines", label: "Deadlines", icon: "Flag" },
-  { id: "scheduled", label: "Scheduled", icon: "CalendarDays" },
-  { id: "someday", label: "Someday / maybe", icon: "Sparkles" },
-  { id: "reference", label: "Reference", icon: "Library" },
-];
-
 export default function Tasks() {
   const [tasks] = useCollection("tasks");
   const [projects] = useCollection("projects");
@@ -90,16 +79,11 @@ export default function Tasks() {
   const setView = (v: string) => setParams({ view: v });
   const [engage, setEngage] = useState({ context: "any", minutes: 60, energy: "medium" as Energy });
   const [editTask, setEditTask] = useState<Task | null>(null);
-  const [moreOpen, setMoreOpen] = useState(MORE_VIEWS.some((m) => m.id === view));
 
   const by = (s: Task["status"]) => tasks.filter((t) => t.status === s);
   const next = by("next");
   const mine = outsideProjects(next, projects);
   const done = by("done").sort((a, b) => (b.completedAt ?? "").localeCompare(a.completedAt ?? ""));
-  const counts: Record<string, number> = {
-    waiting: by("waiting").length, scheduled: by("scheduled").length, someday: by("someday").length, reference: by("reference").length,
-    deadlines: tasks.filter((t) => t.due && !["done", "trash"].includes(t.status)).length,
-  };
   const inbox = by("inbox").length;
   const dated = tasks.filter((t) => ["inbox", "next", "waiting", "scheduled"].includes(t.status) && (taskDay(t) || t.due)).length;
 
@@ -201,10 +185,6 @@ export default function Tasks() {
           {navItem("upcoming", "Upcoming", "CalendarDays", dated)}
           {navItem("important", "Starred", "Star", mine.filter((t) => t.important).length)}
           {inbox > 0 && <Link className="gtasks-nav-item" to="/inbox"><Icon name="Inbox" size={15} /><span className="grow truncate">Inbox</span><span className="gtasks-count">{inbox}</span></Link>}
-          <button className="gtasks-nav-label gtasks-nav-more" aria-expanded={moreOpen} onClick={() => setMoreOpen((v) => !v)}>
-            <Icon name={moreOpen ? "ChevronDown" : "ChevronRight"} size={12} />More
-          </button>
-          {moreOpen && MORE_VIEWS.map((m) => navItem(m.id, m.label, m.icon, counts[m.id]))}
         </nav>
         <div className="gtasks-main">{body}</div>
         <MindDumpPanel noteOnly />

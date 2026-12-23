@@ -1,7 +1,7 @@
 """A public "days off" page made from the residency schedule.
 
 Friends get one link. The page says, per day, only: off, working (optionally with
-hours), night shift, the morning after one, or not posted yet. Shift names,
+hours), night shift, both, the morning after one, or not posted yet. Shift names,
 workplaces, rotations and the kind of time off never leave this computer, and the
 New Innovations address is never part of it.
 
@@ -100,7 +100,8 @@ def days(events: list[dict], today: date, zone=None, hours: bool = True) -> list
             kind, text = "after", f"Done at {_clock(until)} after a {'24-hour' if until - began >= timedelta(hours=20) else 'night'} shift" if until else "Resting after a night shift"
         elif spans:  # a shift wins over a leftover "off": better to say working than to promise a day off
             night = any(_overnight(a, b) for a, b in spans)
-            kind, text = ("night" if night else "work"), _label(spans)
+            daytime = any(not _overnight(a, b) or b - a >= timedelta(hours=20) for a, b in spans)
+            kind, text = ("both" if night and daytime else "night" if night else "work"), _label(spans)
         elif d in off or (d.weekday() >= 5 and d - timedelta(days=d.weekday()) in posted):
             kind, text = "off", ""
         else:  # an empty weekday is a gap in the schedule, not a day off

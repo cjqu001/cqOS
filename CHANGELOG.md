@@ -3,7 +3,25 @@
 All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/); versions follow SemVer.
 
 ## [Unreleased]
+### Changed
+- **Shared days-off page: red for working, green for off.** Working days also carry a sun (day shift, 5a–7p), a moon (night shift, 7p–10a) or both; tapping a day still gives its scheduled hours. *Coming up* now sits below the monthly calendars.
+- **Tasks has its own sidebar button**, below Projects, with its count of next actions. It is Alt+3; Knowledge Base moves to Alt+4. The Tasks tab on Projects and the top-bar Tasks list stay.
+- **Books: one list, sorted by name.** ClinicalKey and NAS books are in a single *All books* list, Name A–Z by default (a leading The, A or An is ignored). The Recently opened, Most opened and Recently added rows and the collection sections (Reference, Physical exam, Procedures, NAS Library, …) are gone, and so are the collection filters and column; searching "reference" still finds those books. Sorting by last opened, most opened and recently added is still in the sort menu.
+- **Books: cover size slider.** Smaller covers fit more per row. Grid and Compact each remember their own size, per browser.
+- **Books: sections collapse.** Click *Favorites* or *All books* to fold it; it stays folded, per browser.
+- **Books: NAS books stay on the page.** *Library books (NAS)* shows only the NAS books instead of opening the folder in a new tab (also "nas books" in search or by voice). The folder icon beside the NAS note opens the file list, for sub-folders.
+- **Books: no more white page covers.** A PDF whose first page is plain text, blank or landscape gets a drawn title cover.
+- **Task lists show "…" instead of the details.** A task with details has a small "…" after its title (2px smaller than the title); click it or the title to read them.
+- **Tab goes to Details.** From a task's title, and from the title of a new task on the Tasks page, which now has a Details line (Ctrl+Enter there adds the task).
+- **Tasks sidebar: the More section is gone.** What next?, Waiting for, Someday/maybe and Reference still open from search or voice; deadlines and scheduled tasks are in Upcoming.
+- **Projects buttons moved to the top bar, beside search** (Full view, Edit layout, Tasks, Select, New project). They shrink to icons below 1240px and stay on the page on a phone.
+
+### Fixed
+- **The top bar and sidebar stay on screen while a long page scrolls**, and each page opens at its top.
+
 ### Added
+- **CQ OS in ChatGPT (optional).** `mcp_server/` is one self-hosted MCP server for tasks, projects, habits and a combined daily briefing (32 tools), with its own sign-in, permissions per module, confirmation for removals, undo for habit entries and an audit log. Runs in Docker, needs no OpenAI API key, and stays unreachable until you open a tunnel. CQ OS works without it. See `CHATGPT_INTEGRATION.md`.
+- `PUT /api/state/{key}?if_rev=…` saves only if nobody changed the document since that revision (409 otherwise).
 - **CQ OS starts when you sign in to Windows.** `scripts/start.ps1 -InstallAutostart` puts a shortcut in the Startup folder that runs `start.ps1 -NoBrowser` (backend + app, minimized, no tab opened); `-RemoveAutostart` removes it. Fixes local pages such as `/api/local/mdm-templates/` going dead after a restart because the backend was not running.
 - **Share days off.** Calendar → *Share days off* (or say "share my days off") makes one public web page to text to friends: the next days off, and a month view of off, working and night-shift days. It is made from the New Innovations schedule and updates itself while the computer is on. Shift names, workplaces, rotations and the kind of time off are never on it; shift hours can be hidden. Days with nothing posted say "Not posted yet", never "off". Off until you turn it on, and *Take the page down* removes it (`backend/app/share.py`).
 - **CQ OS on the phone, tasks first.** At 900 px and below the tab bar is Tasks / Calendar / + / Projects / Apps. **+** opens an add box on every page; pasting several lines makes several tasks. A tap on a task opens the editor and ticking shows *Undo*. Every page fits 390 px. Web-app manifest, icons and a service worker (`public/sw.js`, production build only) let it be installed and opened offline when served over HTTPS.

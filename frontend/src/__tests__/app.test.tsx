@@ -113,6 +113,50 @@ describe("task notes and the top-bar Mind dump", () => {
     expect((row as HTMLElement).querySelector("textarea")).toBeNull();
   });
 
+  it("shows only “…” for a task with details, and Tab on the title opens them", () => {
+    store.set("tasks", (ts) => [
+      { id: "t-d", title: "resume", notes: "https://example.com/resume.md", status: "next", createdAt: "2026-12-01T00:00:00Z", source: "user" },
+      { id: "t-n", title: "return glasses", status: "next", createdAt: "2026-12-01T00:00:00Z", source: "user" }, ...ts]);
+    renderAt("/tasks");
+    const title = screen.getByRole("button", { name: "resume" });
+    const row = title.closest("li")!;
+    expect(row.textContent).not.toContain("example.com");
+    expect(within(row).getByRole("button", { name: "Show details of “resume”" }).textContent).toBe("…");
+    expect(screen.getByRole("button", { name: "return glasses" }).closest("li")!.querySelector(".task-more")).toBeNull();
+    fireEvent.keyDown(title, { key: "Tab" });
+    const details = within(row).getByPlaceholderText("Details") as HTMLTextAreaElement;
+    expect(document.activeElement).toBe(details);
+    expect(details.value).toBe("https://example.com/resume.md");
+  });
+
+  it("a new task can be given details before it is added", () => {
+    renderAt("/tasks");
+    fireEvent.click(within(document.querySelector(".gtasks-main") as HTMLElement).getByRole("button", { name: "Add a task" }));
+    const title = screen.getByRole("textbox", { name: "Add a task to My Tasks" });
+    const details = screen.getByRole("textbox", { name: "Details of the new task" });
+    fireEvent.change(title, { target: { value: "Renew license" } });
+    fireEvent.blur(title, { relatedTarget: details }); // Tab: still the same task
+    expect(store.get("tasks").some((t) => t.title === "Renew license")).toBe(false);
+    fireEvent.change(details, { target: { value: "bring photo" } });
+    fireEvent.blur(details, { relatedTarget: document.body });
+    expect(store.get("tasks")[0]).toMatchObject({ title: "Renew license", notes: "bring photo", status: "next" });
+    expect(store.get("tasks").filter((t) => t.title === "Renew license")).toHaveLength(1);
+  });
+
+  it("the Tasks sidebar has no More section", () => {
+    renderAt("/tasks");
+    const nav = screen.getByRole("navigation", { name: "Task lists" });
+    for (const name of [/More/, /What next/, /Waiting for/, /Deadlines/, /Scheduled/, /Someday/, /Reference/]) expect(within(nav).queryByRole("button", { name })).toBeNull();
+    expect(within(nav).getByRole("button", { name: /My tasks/ })).toBeTruthy();
+  });
+
+  it("puts the project buttons in the top bar, only on the Projects page", () => {
+    renderAt("/projects?view=cards");
+    const bar = document.querySelector("header.topbar") as HTMLElement;
+    for (const name of ["Edit layout", "Tasks", "Select", "New project"]) expect(within(bar).getByRole("button", { name })).toBeTruthy();
+    expect(document.querySelector("main .proj-bar")).toBeNull();
+  });
+
   it("opens the Mind dump from the top bar on any page", () => {
     store.set("tasks", (ts) => [{ id: "t-renew", title: "renew license", status: "next", createdAt: "2026-12-01T00:00:00Z", source: "user" }, ...ts]);
     renderAt("/launcher");
@@ -159,6 +203,61 @@ describe("top 3 sticky note", () => {
     fireEvent.dragOver(slot, { dataTransfer: dt });
     fireEvent.drop(slot, { dataTransfer: dt });
     expect(store.get("settings").top3?.items[1]).toBe("Call the lab");
+  });
+});
+
+describe("books page", () => {
+  beforeEach(() => {
+    for (const k of ["view", "size", "collapsed", "sort"]) localStorage.removeItem(`cqos.books.${k}`);
+    store.set("books", () => [
+      { id: "b1", title: "Ferri", url: "https://example.org/1", shelf: "Reference", kind: "book", addedAt: "2026-12-01" },
+      { id: "b2", title: "Library books (NAS)", url: "/api/local/library/", shelf: "Links", kind: "link", addedAt: "2026-12-01" }]);
+    store.set("nasLibrary", () => ({ files: [{ name: "Pro Git.pdf", size: 1, modified: 1 }] }));
+  });
+
+  const titles = () => [...screen.getByRole("region", { name: "All books" }).querySelectorAll(".book-cover .sr-only, .lib-list-text > :first-child")].map((x) => x.textContent);
+
+  it("shows every book in one list by name, NAS books included, with no collection or opened sections", () => {
+    store.set("books", (b) => [...b, { id: "b3", title: "The Zebra", url: "https://example.org/3", shelf: "Ultrasound", kind: "book", addedAt: "2026-12-02", openCount: 4, lastOpened: "2026-12-03T00:00:00Z" }]);
+    renderAt("/books");
+    expect(titles()).toEqual(["Ferri", "Pro Git", "The Zebra"]);
+    for (const name of ["Reference", "Ultrasound", "NAS Library", "Recently opened", "Most opened", "Recently added", "Favorites"]) expect(screen.queryByRole("region", { name })).toBeNull();
+    fireEvent.change(screen.getByRole("combobox", { name: "Sort books" }), { target: { value: "most" } });
+    expect(titles()[0]).toBe("The Zebra");
+    fireEvent.click(screen.getByRole("button", { name: "List" }));
+    expect(titles()[0]).toBe("The Zebra");
+  });
+
+  it("collapses a section, remembers it, and still shows matches while searching", () => {
+    const { unmount } = renderAt("/books");
+    fireEvent.click(screen.getByRole("button", { name: "All books" }));
+    expect(titles()).toEqual([]);
+    unmount();
+    renderAt("/books");
+    expect(screen.getByRole("button", { name: "All books" }).getAttribute("aria-expanded")).toBe("false");
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search books" }), { target: { value: "ferri" } });
+    expect(titles()).toEqual(["Ferri"]);
+  });
+
+  it("resizes the covers and keeps the size", () => {
+    renderAt("/books");
+    fireEvent.change(screen.getByRole("slider", { name: "Cover size" }), { target: { value: "200" } });
+    expect((document.querySelector(".lib") as HTMLElement).style.getPropertyValue("--tile")).toBe("200px");
+    expect(JSON.parse(localStorage.getItem("cqos.books.size")!)).toEqual({ grid: 200, compact: 100 });
+  });
+
+  it("shows only the NAS books here instead of opening the folder", () => {
+    renderAt("/books");
+    expect(screen.queryByRole("link", { name: "Library books (NAS)" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Library books (NAS)" }));
+    expect(titles()).toEqual(["Pro Git"]);
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    expect(titles()).toEqual(["Ferri", "Pro Git"]);
+  });
+
+  it("opens with only NAS books from the command", () => {
+    renderAt("/books?source=nas");
+    expect(titles()).toEqual(["Pro Git"]);
   });
 });
 

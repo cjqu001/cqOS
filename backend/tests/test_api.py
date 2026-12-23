@@ -266,3 +266,12 @@ def test_residency_endpoints_never_return_the_feed_address(client, monkeypatch):
     imp = client.post("/api/calendar/residency/import", json={"source": "Google Calendar", "events": [
         {"uid": "g1", "title": "OB Inpatient", "start": "2026-09-21T07:00:00-04:00", "end": "2026-09-21T19:30:00-04:00"}]})
     assert imp.json()["added"] == 1 and imp.json()["sources"]["Google Calendar"] == 1
+
+
+def test_state_put_with_if_rev_refuses_a_stale_save(client):
+    first = client.put("/api/state/projects?if_rev=", json=[{"id": "a"}])
+    assert first.status_code == 200
+    rev = first.json()["rev"]
+    assert client.put("/api/state/projects", json=[{"id": "b"}]).status_code == 200  # another device
+    assert client.put("/api/state/projects", params={"if_rev": rev}, json=[]).status_code == 409
+    assert client.get("/api/state/projects").json() == [{"id": "b"}]

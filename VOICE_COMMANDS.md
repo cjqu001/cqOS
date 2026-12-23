@@ -59,6 +59,8 @@ Actions:
 | “search for …”, “find …”, “look up …” | Universal search |
 | “what should I work on next?” | Engage view |
 | “what am I waiting on?” | Waiting-for list |
+| “nas books” | Books page showing only your NAS books |
+| “someday list” · “reference list” | Someday/maybe or reference items |
 | “start my day”, “morning briefing”, “read my schedule” | Today with briefing |
 
 Natural variations are handled: wake words (“hey CQ”), politeness (“could you please”), punctuation from Whisper (“Go back!”), split words (“jelly fin”) and small mis-hearings (“zotaro”).

@@ -36,6 +36,29 @@ def test_pdf_first_page_becomes_a_cached_jpeg(tmp_path, monkeypatch):
     assert book_covers.cover(tmp_path / "a.pdf") == data
 
 
+def test_text_pages_and_sideways_pages_are_not_covers(tmp_path, monkeypatch):
+    from PIL import Image, ImageDraw
+
+    page = Image.new("RGB", (600, 900), "white")
+    for y in range(80, 860, 14):
+        ImageDraw.Draw(page).line((60, y, 540, y), fill=(60, 60, 60), width=1)
+    assert book_covers.plain_page(page)
+    assert book_covers.plain_page(Image.new("RGB", (900, 600), (200, 30, 30)))
+    big = Image.new("RGB", (600, 900), "white")
+    ImageDraw.Draw(big).rectangle((100, 300, 500, 420), fill="black")  # large type on white is a cover
+    assert not book_covers.plain_page(big)
+
+    # A cover cached by an earlier version is dropped, and remembered as "none".
+    monkeypatch.setenv("CQOS_COVER_CACHE", str(tmp_path / "cache"))
+    page.save(tmp_path / "t.pdf", "PDF")
+    monkeypatch.setattr(book_covers, "plain_page", lambda img: False)
+    assert book_covers.cover(tmp_path / "t.pdf")
+    monkeypatch.undo()
+    monkeypatch.setenv("CQOS_COVER_CACHE", str(tmp_path / "cache"))
+    assert book_covers.cover(tmp_path / "t.pdf") is None
+    assert [p.suffix for p in (tmp_path / "cache").iterdir()] == [".none"]
+
+
 def test_epub_cover_comes_from_its_package(tmp_path, monkeypatch):
     monkeypatch.setenv("CQOS_COVER_CACHE", str(tmp_path / "cache"))
     _epub(tmp_path / "b.epub")

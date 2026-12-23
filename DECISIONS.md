@@ -65,3 +65,6 @@
 
 ## ADR-016 The shared schedule is a generated page, not a shared calendar
 **Why:** Google can't share a calendar that was added by link, which is how New Innovations gets into Google. Handing out the New Innovations link would give away every shift and workplace, and can't be taken back person by person. So CQ OS publishes its own page with only off / working / nights per day. It lives in its own private GitHub repository with a public Pages site: always reachable, free, no open port on the home computer, and no public history of past schedules. Where New Innovations is unclear, the page says "working" or "not posted yet" and never promises a day off.
+
+## ADR-017 ChatGPT is an optional client, behind one MCP server
+**Why:** CQ OS must never need a commercial AI, so ChatGPT gets no special place: a separate process (`mcp_server/`) offers tools over the same HTTP APIs the app uses, and removing it changes nothing. One server with modules means one connection and one sign-in, with permissions per module. It has its own small OAuth server because ChatGPT requires OAuth and the alternatives are another service to run or an outside account. The process holding the internet-facing port has no direct access to any database.

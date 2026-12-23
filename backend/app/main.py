@@ -93,6 +93,7 @@ def health() -> dict:
     return {
         "status": "ok",
         "version": VERSION,
+        "if_rev": True,  # PUT /api/state honours if_rev; mcp_server checks this before saving
         "storage": {"engine": "sqlite", "path": str(storage.db_path())},
         "whisper": voice.status(),
     }
@@ -113,7 +114,8 @@ def get_doc(key: str):
 
 
 @app.put("/api/state/{key}")
-async def put_doc(key: str, request: Request) -> dict:
+async def put_doc(key: str, request: Request, if_rev: str | None = Query(None, max_length=64)) -> dict:
+    """Save a document. With ``if_rev`` it is saved only if nobody changed it since that revision (409 otherwise)."""
     _check_key(key)
     body = await request.body()
     if len(body) > MAX_DOC_BYTES:
@@ -128,7 +130,12 @@ async def put_doc(key: str, request: Request) -> dict:
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from exc
         return {"ok": True, "key": key}
-    return {"ok": True, "key": key, "rev": storage.put(key, value)}
+    if if_rev is None:
+        return {"ok": True, "key": key, "rev": storage.put(key, value)}
+    rev = storage.put_if(key, value, if_rev)
+    if rev is None:
+        raise HTTPException(409, "changed on another device")
+    return {"ok": True, "key": key, "rev": rev}
 
 
 @app.get("/api/revs")

@@ -1,0 +1,5 @@
+*
+!mcp_server
+mcp_server/tests
+mcp_server/.env
+**/__pycache__

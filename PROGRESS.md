@@ -1,5 +1,58 @@
 # Progress log
 
+## 2026-12-23 — ChatGPT integration: live check
+
+- The running backend was started on 16 Dec, before `if_rev` existed, and would have ignored it. `/api/health` now reports `if_rev`; the MCP server refuses project changes without it, and `check` says so. Backend restarted, container rebuilt.
+- All 19 reading tools ran against the real CQ OS and Habit Tracker. Changing tools were tested on temporary data only.
+- OpenAI's pages rechecked: Plus, phone use and Voice with a custom server are still not documented.
+- ChatGPT's requests never reached the server on Funnel port 10000. It now has its own Tailscale device on port 443: `https://cqos.<tailnet>.ts.net`. Password set.
+- Left for the owner: adding it in ChatGPT.
+
+## 2026-12-22 — ChatGPT integration (MCP server)
+
+### Built
+- `mcp_server/`: module framework, OAuth sign-in, `tasks`, `habits` and `dashboard` modules, Docker setup. Docs: `CHATGPT_INTEGRATION.md`, `MCP_MODULES.md`.
+- Backend: optional `if_rev` on `PUT /api/state/{key}`, so a project edit can't overwrite another device's.
+
+### Decisions and limits
+- Talks to CQ OS and the Habit Tracker only through their HTTP APIs. SQLite files are not shared with the container: WAL files break across a Docker mount.
+- Tailscale Funnel is the default tunnel because Cloudflare Tunnel needs a domain.
+- The earlier ChatGPT handoff was not found in the repository or past sessions; the tasks module follows the summary in the newer one.
+- OpenAI doesn't document custom MCP on Plus, or in Voice. Not connected to a real ChatGPT account yet.
+- The Habit Tracker can't change a target or unit after creation, so neither can ChatGPT.
+
+### Tests
+- MCP 47/47 (also in the Docker image, and against a copy of the real Habit Tracker code), backend 63/63.
+
+## 2026-12-16 (later) — Books: one list by name, better covers
+
+### Built
+- `apps/books/Books.tsx`: one *All books* list (NAS included) under Favorites, cover size slider, folding sections. `core/books.ts`: Name A–Z sort, `coverSizes`, `isNasFolderLink`, collection tags removed, command `act:nas-books` (`/books?source=nas`).
+- `backend/app/book_covers.py` `plain_page`: first pages that are text, blank or landscape are not used as covers; the app draws a title cover instead.
+- `.shell` in `global.css` has a fixed row, so only `.content` scrolls; `Shell.tsx` resets it on each page change. `scripts/capture.mjs` lifts this for full-page screenshots.
+
+### Decisions and limits
+- A book's collection is still stored and can be edited and searched; it is only no longer shown as a section, filter or column.
+- Cover size and folded sections are kept per browser, like the view and sort, because they depend on the screen.
+- Only books at the top of the NAS folder are listed; books inside sub-folders open through the folder icon.
+- Screenshots and the design book are not rebuilt: Chrome could not be started from the development session (EACCES).
+
+### Tests
+- Frontend 349/349, backend 62/62, tsc and ESLint clean. Checked in the browser with the real library (147 books) at 1600 and 375px wide.
+
+## 2026-12-16 — Quieter task lists, project buttons in the top bar
+
+### Built
+- `components/TopbarActions.tsx`: any page can put its own buttons beside search. Projects uses it.
+- "…" and Tab-to-Details in `TaskRow`, a Details line in `TaskComposer`, More removed from the Tasks sidebar, commands `act:someday` and `act:reference`.
+
+### Decisions and limits
+- On the Projects page the general top-bar Tasks button is hidden, because the page's own Tasks button sits in the same bar. Alt+D still works.
+- Rapid-log cards on the Projects page still preview details under a task.
+
+### Tests
+- Frontend 342/342 (4 new), tsc and ESLint clean. Checked in the browser at 1600, 1100 and 375px wide.
+
 ## 2026-12-15 (later) — Days-off page for friends
 
 ### Built

@@ -2,13 +2,13 @@ import type { RouteDef } from "./commands";
 import type { AppEntry } from "./types";
 
 /** Sidebar shows these first, in this order, until the user changes it. */
-export const DEFAULT_PINNED = ["/launcher", "/projects", "/knowledge"];
+export const DEFAULT_PINNED = ["/launcher", "/projects", "/tasks", "/knowledge"];
 
 /** Hidden until the user shows them again (still reachable from search and voice).
  *  Ecosystem, Infrastructure and Architecture are tabs of the System Map, Writing and Zotero tabs of Research,
- *  Tasks a tab of Projects, the finance dashboard a tile
+ *  the finance dashboard a tile
  *  on the App Launcher, and the App Launcher is the start page (Today stays at /today). */
-export const DEFAULT_HIDDEN = ["/today", "/inbox", "/tasks", "/media", "/files", "/finances", "/writing", "/zotero", "/map", "/infra", "/architecture", "/research", "/review"];
+export const DEFAULT_HIDDEN = ["/today", "/inbox", "/media", "/files", "/finances", "/writing", "/zotero", "/map", "/infra", "/architecture", "/research", "/review"];
 
 /** Sidebar pages in on-screen order (pinned, then More), for the Alt+1…Alt+9 shortcuts. */
 export function sidebarOrder(routes: RouteDef[], prefs: NavPrefs): string[] {

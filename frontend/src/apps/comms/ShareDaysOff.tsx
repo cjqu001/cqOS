@@ -9,7 +9,7 @@ import { useOS } from "../../core/os";
 export interface ShareState {
   on: boolean; url?: string; name: string; hours: boolean;
   lastPublished?: string; lastError?: string;
-  days: { day: string; kind: "off" | "work" | "night" | "after" | "unknown"; text: string }[];
+  days: { day: string; kind: "off" | "work" | "night" | "both" | "after" | "unknown"; text: string }[];
 }
 
 const PATH = "/api/share/schedule";

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { RouteTabs, WORK_TABS } from "../../components/RouteTabs";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Icon } from "../../components/Icon";
+import { TopbarActions } from "../../components/TopbarActions";
 import { Avatars, Bar, DueBadge, Panel } from "../../components/ui";
 import { addDays, isoDate, parseDate, rel, shortDate, uid } from "../../core/dates";
 import { store, useCollection } from "../../core/store";
@@ -188,33 +189,32 @@ export default function Projects() {
     <div className="page">
       <RouteTabs tabs={WORK_TABS} />
       <h1 className="sr-only">Projects</h1>
-      <div className="proj-bar">
-        <span className="spacer" />
+      <TopbarActions>
         {!isLog && <button className={`btn btn-ghost${minimal ? " on" : ""}`} aria-pressed={minimal} onClick={() => setSettings((s) => ({ ...s, projectsMinimal: !minimal }))}
           title={minimal ? "Show card notes, progress and the side panel again" : "Hide card notes, progress and the side panel"}>
-          <Icon name={minimal ? "LayoutDashboard" : "Minimize2"} size={14} />{minimal ? "Full view" : "Minimal"}
+          <Icon name={minimal ? "LayoutDashboard" : "Minimize2"} size={14} /><span className="act-label">{minimal ? "Full view" : "Minimal"}</span>
         </button>}
         {view === "cards" && (
           <button className={`btn btn-ghost${editLayout ? " on" : ""}`} aria-pressed={editLayout} title="Card sizes, pins, columns and drag handles"
             onClick={() => { if (!editLayout) setSort("custom"); setEditLayout((v) => !v); }}>
-            <Icon name="LayoutDashboard" size={14} />{editLayout ? "Done editing" : "Edit layout"}
+            <Icon name="LayoutDashboard" size={14} /><span className="act-label">{editLayout ? "Done editing" : "Edit layout"}</span>
           </button>
         )}
         {(view === "cards" || isLog) && (
-          <button className={`btn btn-ghost${settings.mindDumpCollapsed ? "" : " on"}`} aria-pressed={!settings.mindDumpCollapsed}
+          <button className={`btn btn-ghost tasks-col-btn${settings.mindDumpCollapsed ? "" : " on"}`} aria-pressed={!settings.mindDumpCollapsed}
             title={settings.mindDumpCollapsed ? "Show the Tasks column on the right" : "Hide the Tasks column"}
             onClick={() => setSettings((s) => ({ ...s, mindDumpCollapsed: s.mindDumpCollapsed ? undefined : true }))}>
-            <Icon name={settings.mindDumpCollapsed ? "PanelRightOpen" : "PanelRightClose"} size={14} />Tasks
+            <Icon name={settings.mindDumpCollapsed ? "PanelRightOpen" : "PanelRightClose"} size={14} /><span className="act-label">Tasks</span>
           </button>
         )}
         {canSelect && (
           <button className={`btn btn-ghost${selecting ? " on" : ""}`} aria-pressed={selecting} title="Tick several projects, then delete or archive them"
             onClick={() => (selecting ? stopSelecting() : (setSelecting(true), setEditLayout(false)))}>
-            <Icon name="ListChecks" size={14} />{selecting ? "Done selecting" : "Select"}
+            <Icon name="ListChecks" size={14} /><span className="act-label">{selecting ? "Done selecting" : "Select"}</span>
           </button>
         )}
-        <button className="btn btn-primary" onClick={create}><Icon name="Plus" size={14} />New project</button>
-      </div>
+        <button className="btn btn-primary" onClick={create} title="New project"><Icon name="Plus" size={14} /><span className="act-label">New project</span></button>
+      </TopbarActions>
       {(backup === "export" || backup === "import") && <ProjectBackup key={backup} mode={backup} onClose={closeBackup} />}
       {notice && (
         <div className={`confirm-strip import-panel${notice.ok ? " ok" : ""}`} role="status">

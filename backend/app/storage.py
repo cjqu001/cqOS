@@ -75,6 +75,14 @@ def put(key: str, value: Any) -> str:
         return _write(con, key, value)
 
 
+def put_if(key: str, value: Any, rev: str) -> str | None:
+    """Save only if the document is still at ``rev`` ("" = not stored yet); None when someone else saved first."""
+    with _lock, _connect() as con:
+        con.execute("BEGIN IMMEDIATE")
+        row = con.execute("SELECT updated_at FROM documents WHERE key = ?", (key,)).fetchone()
+        return _write(con, key, value) if (row[0] if row else "") == rev else None
+
+
 def mutate(keys: list[str], fn: Callable[[dict[str, Any]], dict[str, Any]]) -> None:
     """Read, change and write several documents as one step, so two devices saving at once can't lose an edit."""
     with _lock, _connect() as con:

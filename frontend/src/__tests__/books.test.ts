@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bookBadge, coverColor, coverLines, shelvesOf, sourceLabel, type Book } from "../core/books";
+import { bookBadge, coverColor, coverLines, filterBooks, sourceLabel, type Book } from "../core/books";
 
 const mk = (id: string, title: string, shelf: string, kind: Book["kind"] = "book"): Book =>
   ({ id, title, shelf, kind, url: `https://www-clinicalkey-com.proxy.example.edu/#!/browse/book/${id}`, addedAt: "2026-12-01" });
@@ -8,12 +8,12 @@ describe("books", () => {
   const books = [mk("a", "Ferri's Clinical Advisor 2027", "Reference"), mk("b", "Point-of-Care Ultrasound", "Ultrasound"),
     mk("c", "Conn's Current Therapy 2026", "Reference"), mk("d", "Joints", "Saved chapters", "chapter"), mk("e", "Browse Family Medicine", "", "link")];
 
-  it("groups covers into shelves in first-seen order and leaves header links out", () => {
-    expect(shelvesOf(books).map((s) => [s.name, s.books.map((b) => b.id)])).toEqual([["Reference", ["a", "c"]], ["Ultrasound", ["b"]], ["Saved chapters", ["d"]]]);
+  it("leaves header links out of the list", () => {
+    expect(filterBooks(books, "", {}).map((b) => b.id)).toEqual(["a", "b", "c", "d"]);
   });
   it("searches title and shelf", () => {
-    expect(shelvesOf(books, "ultra").map((s) => s.name)).toEqual(["Ultrasound"]);
-    expect(shelvesOf(books, "conn")[0].books.map((b) => b.id)).toEqual(["c"]);
+    expect(filterBooks(books, "ultra", {}).map((b) => b.id)).toEqual(["b"]);
+    expect(filterBooks(books, "conn", {}).map((b) => b.id)).toEqual(["c"]);
   });
   it("badges chapters and edition years", () => {
     expect(bookBadge(books[0])).toBe("2027");
@@ -60,16 +60,19 @@ describe("NAS library shelf", () => {
     expect(parseBookFile("Kubben et al. - Fundamentals of Clinical Data Science (2019).pdf").author).toBe("Kubben et al.");
     expect(parseBookFile("The ONE Thing.pdf")).toEqual({ title: "The ONE Thing" });
     expect(parseBookFile("McGee-Evidence-Based-Physical-Diagnosis-6e.pdf")).toEqual({ title: "McGee Evidence Based Physical Diagnosis 6e" });
+    expect(parseBookFile("Goldman L., Cooney K. Goldman-Cecil Medicine 27ed 2024.pdf")).toEqual({ title: "Goldman-Cecil Medicine 27ed 2024", author: "Goldman L., Cooney K." });
+    expect(parseBookFile("Kim G. The Unicorn Project. A Novel about Developers,...2019.pdf").title).toBe("The Unicorn Project. A Novel about Developers,...2019");
+    expect(parseBookFile("Good Writing by Marc H. Raibert January 1985.pdf").author).toBeUndefined();
     expect(parseBookFile("AMA - Abbreviations.pdf")).toEqual({ title: "AMA - Abbreviations" });
     const [b] = nasBooks({ files: [{ name: "Pro Git.pdf", size: 1, modified: 1_700_000_000 }] });
-    expect(b).toMatchObject({ title: "Pro Git", shelf: NAS_SHELF, url: "/api/local/library/Pro%20Git.pdf", cover: "/api/cover/library/Pro%20Git.pdf", fixed: true });
+    expect(b).toMatchObject({ title: "Pro Git", shelf: NAS_SHELF, url: "/api/local/library/Pro%20Git.pdf", cover: "/api/cover/library/Pro%20Git.pdf?v=2", fixed: true });
     expect(sourceLabel(b.url)).toBe("NAS");
   });
 });
 
 describe("library shelves", () => {
-  it("fills Favorites, Recently opened, Most opened and Recently added in the right order", async () => {
-    const { featuredShelves, FEATURED } = await import("../core/books");
+  it("fills Favorites with starred books, last opened first", async () => {
+    const { favoriteBooks } = await import("../core/books");
     const lib: Book[] = [
       { ...mk("a", "Alpha", "Reference"), favorite: true, openCount: 2, lastOpened: "2026-12-10T10:00:00Z", addedAt: "2026-11-01" },
       { ...mk("b", "Beta", "Reference"), openCount: 7, lastOpened: "2026-12-12T10:00:00Z", addedAt: "2026-12-05" },
@@ -77,14 +80,8 @@ describe("library shelves", () => {
       mk("d", "Delta", "Ultrasound"),
       { ...mk("e", "Browse", "", "link"), favorite: true, openCount: 99, lastOpened: "2026-12-13T00:00:00Z" },
     ];
-    const s = featuredShelves(lib);
-    expect(s.map((x) => x.name)).toEqual([...FEATURED]);
-    const ids = Object.fromEntries(s.map((x) => [x.name, x.books.map((b) => b.id)]));
-    expect(ids["Favorites"]).toEqual(["a", "c"]);
-    expect(ids["Recently opened"]).toEqual(["b", "a"]);
-    expect(ids["Most opened"]).toEqual(["b", "a"]);
-    expect(ids["Recently added"]).toEqual(["c", "b", "d", "a"]);
-    expect(featuredShelves(lib, 1)[3].books.map((b) => b.id)).toEqual(["c"]);
+    expect(favoriteBooks(lib).map((b) => b.id)).toEqual(["a", "c"]);
+    expect(favoriteBooks(lib, 1).map((b) => b.id)).toEqual(["a"]);
   });
 
   it("records opens on a book or a folder book's notes", async () => {
@@ -110,21 +107,20 @@ describe("library tags and filters", () => {
     { id: "n", title: "Petrucci (10th ed., 2011)", url: "/api/local/library/p.pdf", shelf: "NAS Library", kind: "book", fixed: true, addedAt: "2026-01-01" },
   ];
 
-  it("tags each book by collection, status, format, source, edition and the user's own tags", async () => {
+  it("tags each book by status, format, source, edition and the user's own tags", async () => {
     const { tagsOf } = await import("../core/books");
-    expect(tagsOf(lib[0]).map((t) => t.key)).toEqual(["Collection:Reference", "Status:Favorite", "Status:Opened", "Format:Book", "Source:ClinicalKey", "Edition:2025 or later", "Tags:Clinic"]);
+    expect(tagsOf(lib[0]).map((t) => t.key)).toEqual(["Status:Favorite", "Status:Opened", "Format:Book", "Source:ClinicalKey", "Edition:2025 or later", "Tags:Clinic"]);
     expect(tagsOf(lib[3]).map((t) => t.key)).toContain("Format:Chapter");
     expect(tagsOf(lib[4]).map((t) => t.key)).toEqual(expect.arrayContaining(["Source:NAS", "Edition:2010–2019", "Status:Not opened yet"]));
   });
 
-  it("builds sidebar groups with counts, collections in shelf order and editions newest first", async () => {
+  it("builds sidebar groups with counts and editions newest first, without collections", async () => {
     const { tagIndex } = await import("../core/books");
     const idx = tagIndex(lib);
-    expect(idx.map((g) => g.group)).toEqual(["Collection", "Status", "Format", "Source", "Edition", "Tags"]);
-    expect(idx[0].tags.map((t) => [t.label, t.count])).toEqual([["Reference", 2], ["Ultrasound", 1], ["Saved chapters", 1], ["NAS Library", 1]]);
+    expect(idx.map((g) => g.group)).toEqual(["Status", "Format", "Source", "Edition", "Tags"]);
     expect(idx.find((g) => g.group === "Edition")!.tags.map((t) => t.label)).toEqual(["2025 or later", "2020–2024", "2010–2019", "No year"]);
     expect(idx.find((g) => g.group === "Tags")!.tags.map((t) => [t.label, t.count])).toEqual([["Clinic", 2], ["Boards", 1]]);
-    expect(new Set(idx[0].tags.map((t) => t.color)).size).toBe(4);
+    expect(new Set(idx.find((g) => g.group === "Tags")!.tags.map((t) => t.color)).size).toBe(2);
   });
 
   it("cycles a chip through include, exclude and off", async () => {
@@ -141,8 +137,8 @@ describe("library tags and filters", () => {
     const { filterBooks } = await import("../core/books");
     const ids = (q: string, f: Record<string, "in" | "out">) => filterBooks(lib, q, f).map((b) => b.id);
     expect(ids("", {})).toEqual(["a", "b", "c", "d", "n"]);
-    expect(ids("", { "Collection:Reference": "in", "Collection:Ultrasound": "in" })).toEqual(["a", "b", "c"]);
-    expect(ids("", { "Collection:Reference": "in", "Tags:Clinic": "in" })).toEqual(["a"]);
+    expect(ids("", { "Tags:Clinic": "in", "Tags:Boards": "in" })).toEqual(["a", "b"]);
+    expect(ids("", { "Status:Favorite": "in", "Tags:Clinic": "in" })).toEqual(["a"]);
     expect(ids("", { "Tags:Clinic": "out" })).toEqual(["c", "d", "n"]);
     expect(ids("", { "Source:ClinicalKey": "in", "Format:Chapter": "out" })).toEqual(["a", "b", "c"]);
     expect(ids("boards", {})).toEqual(["b"]);
@@ -178,12 +174,25 @@ describe("sortBooks", () => {
   const bs = [mk("a", "The Zebra", { openCount: 1, addedAt: "2026-03-01" }), mk("b", "apple", { favorite: true, author: "Zed" }), mk("c", "Mango", { openCount: 5, author: "Amy", lastOpened: "2026-12-01" })];
   const ids = (s: Parameters<typeof sortBooks>[1]) => sortBooks(bs, s).map((b) => b.id).join("");
   it("orders by each option", () => {
-    expect(ids("shelf")).toBe("abc");
     expect(ids("title")).toBe("bca"); // "The" is ignored
     expect(ids("author")).toBe("cba");
     expect(ids("added")).toBe("abc");
     expect(ids("most")).toBe("cab");
     expect(ids("opened")[0]).toBe("c");
     expect(ids("favorites")[0]).toBe("b");
+  });
+});
+
+describe("library layout", () => {
+  it("repairs saved cover sizes", async () => {
+    const { coverSizes } = await import("../core/books");
+    expect(coverSizes(null)).toEqual({ grid: 150, compact: 100 });
+    expect(coverSizes({ grid: 9999, compact: "x" })).toEqual({ grid: 260, compact: 100 });
+  });
+  it("recognises only the NAS folder itself as the NAS shelf's link", async () => {
+    const { isNasFolderLink } = await import("../core/books");
+    expect(isNasFolderLink("/api/local/library/")).toBe(true);
+    expect(isNasFolderLink("/api/local/library/Pro%20Git.pdf")).toBe(false);
+    expect(isNasFolderLink("http://home-nas:13378/audiobookshelf/library/x")).toBe(false);
   });
 });

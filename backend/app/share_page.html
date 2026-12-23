@@ -9,8 +9,8 @@
 <meta property="og:description" content="Which days are free, working or on nights.">
 <title>{{NAME}}’s days off</title>
 <style>
-:root { --bg:#f5f6f4; --card:#fff; --ink:#1c2321; --soft:#5b6663; --line:#dfe3e0; --off:#0f766e; --off-ink:#fff; --night:#3f3d8f; --night-bg:#e6e6f7; --after-bg:#f3ecdc; --after:#75570f; }
-@media (prefers-color-scheme: dark) { :root { --bg:#121716; --card:#1b2220; --ink:#e8edeb; --soft:#9aa7a3; --line:#2e3835; --off:#2dd4bf; --off-ink:#06302b; --night:#bdbcf5; --night-bg:#2a2a4d; --after-bg:#37301d; --after:#e6cb85; } }
+:root { --bg:#f5f6f4; --card:#fff; --ink:#1c2321; --soft:#5b6663; --line:#dfe3e0; --link:#166534; --off:#15803d; --busy:#b42318; --on:#fff; --sun:#ffd84d; --after-bg:#f3ecdc; --after:#75570f; }
+@media (prefers-color-scheme: dark) { :root { --bg:#121716; --card:#1b2220; --ink:#e8edeb; --soft:#9aa7a3; --line:#2e3835; --link:#4ade80; --after-bg:#37301d; --after:#e6cb85; } }
 * { box-sizing:border-box; margin:0; }
 body { background:var(--bg); color:var(--ink); font:16px/1.45 -apple-system, "Segoe UI", Roboto, system-ui, sans-serif; padding:24px 16px calc(32px + env(safe-area-inset-bottom)); }
 main { max-width:460px; margin:0 auto; }
@@ -24,21 +24,23 @@ li:first-child { border-top:0; }
 li b { font-weight:600; }
 li span { color:var(--soft); white-space:nowrap; }
 button { font:inherit; color:inherit; background:none; border:0; cursor:pointer; }
-#more { color:var(--off); font-weight:600; padding:12px 14px; min-height:44px; }
+#more { color:var(--link); font-weight:600; padding:12px 14px; min-height:44px; }
 .grid { display:grid; grid-template-columns:repeat(7, 1fr); gap:4px; }
 .grid i { font-style:normal; font-size:12px; color:var(--soft); text-align:center; }
-.d { aspect-ratio:1; min-height:44px; width:100%; border-radius:10px; display:grid; place-items:center; font-variant-numeric:tabular-nums; border:1px solid transparent; padding:0; }
+.d { height:56px; width:100%; border-radius:10px; display:flex; flex-direction:column; align-items:center; justify-content:center; line-height:1.15; font-variant-numeric:tabular-nums; border:1px solid transparent; padding:0; }
 .past { color:var(--soft); opacity:.45; }
-.off { background:var(--off); color:var(--off-ink); font-weight:700; }
-.work { background:var(--card); border:1px solid var(--line); }
-.key .work { border-color:var(--soft); }
-.night { background:var(--night-bg); color:var(--night); }
+.off { background:var(--off); color:var(--on); font-weight:700; }
+.work, .night, .both { background:var(--busy); color:var(--on); font-weight:600; }
+.d small { font-size:11px; font-weight:600; }
+.ic { display:inline-flex; gap:2px; }
+.ic svg { width:14px; height:14px; display:block; }
+.sun { color:var(--sun); }
 .after { background:var(--after-bg); color:var(--after); }
 .unknown { border:1px dashed var(--soft); color:var(--soft); }
 .d[aria-pressed=true], button:focus-visible { outline:3px solid var(--ink); outline-offset:1px; }
 .key { display:flex; flex-wrap:wrap; gap:6px 14px; font-size:14px; color:var(--soft); margin-top:4px; }
 .key span { display:inline-flex; align-items:center; gap:6px; }
-.key em { width:14px; height:14px; border-radius:4px; }
+.key em { min-width:22px; height:22px; padding:0 4px; border-radius:6px; display:inline-flex; align-items:center; justify-content:center; }
 #pick { position:sticky; bottom:calc(12px + env(safe-area-inset-bottom)); margin-top:16px; background:var(--ink); color:var(--bg); border-radius:12px; padding:12px 14px; }
 #pick:empty { display:none; }
 footer { margin-top:28px; font-size:14px; color:var(--soft); }
@@ -46,15 +48,19 @@ footer { margin-top:28px; font-size:14px; color:var(--soft); }
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" fill="currentColor"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
+  <symbol id="moon" viewBox="0 0 24 24"><path d="M21 14.5A9.5 9.5 0 0 1 9.5 3 9.5 9.5 0 1 0 21 14.5z" fill="currentColor"/></symbol>
+</svg>
 <main>
   <h1>{{NAME}}’s days off</h1>
   <p class="now" id="now"></p>
   <p class="sub" id="sub"></p>
   <p class="old" id="old" hidden></p>
-  <h2>Coming up</h2>
-  <ul id="list"></ul>
   <div id="months"></div>
   <p id="pick" role="status"></p>
+  <h2>Coming up</h2>
+  <ul id="list"></ul>
   <footer id="foot"></footer>
   <noscript>Turn on JavaScript to see the calendar.</noscript>
 </main>
@@ -70,12 +76,21 @@ footer { margin-top:28px; font-size:14px; color:var(--soft); }
   var short = function (s) { return fmt(s, { weekday: "short", month: "short", day: "numeric" }); };
   var long = function (s) { return fmt(s, { weekday: "long", month: "long", day: "numeric" }); };
   var today = iso(new Date());
-  var NAMES = { off: "Off", work: "Working", night: "Night shift", after: "After a night shift", unknown: "Not posted yet" };
+  var NAMES = { off: "Off", work: "Day shift (5a–7p)", night: "Night shift (7p–10a)", both: "Day and night shift", after: "After a night shift", unknown: "Not posted yet" };
+  var ICONS = { work: ["sun"], night: ["moon"], both: ["sun", "moon"] }, WORDS = { work: "Day", night: "Night", both: "Both" };
+  var icons = function (kind) {
+    var box = document.createElement("span"); box.className = "ic"; box.setAttribute("aria-hidden", "true");
+    ICONS[kind].forEach(function (n) {
+      var v = document.createElementNS("http://www.w3.org/2000/svg", "svg"), u = document.createElementNS("http://www.w3.org/2000/svg", "use");
+      v.setAttribute("class", n); u.setAttribute("href", "#" + n); v.append(u); box.append(v);
+    });
+    return box;
+  };
   var days = {}, order = [];
   data.days.forEach(function (d) { days[d[0]] = { kind: d[1], text: d[2] }; if (d[0] >= today) order.push(d[0]); });
   var say = function (s) {
     var d = days[s]; if (!d) return "Not posted yet";
-    return d.text ? ((d.kind === "work" ? "Working " : "") + d.text).replace(/ (AM|PM)/g, "\u00a0$1") : NAMES[d.kind];
+    return d.text ? ((d.kind === "work" ? "Day shift " : d.kind === "both" && /^\d+(:\d+)? /.test(d.text) ? "Working " : "") + d.text).replace(/ (AM|PM)/g, "\u00a0$1") : NAMES[d.kind];
   };
 
   var runs = [];
@@ -129,11 +144,12 @@ footer { margin-top:28px; font-size:14px; color:var(--soft); }
         c.setAttribute("aria-label", long(s) + ": " + say(s)); c.setAttribute("aria-pressed", "false"); c.dataset.s = s;
       }
       c.textContent = d.getDate(); g.append(c);
+      if (s >= today && days[s] && ICONS[days[s].kind]) { var w = document.createElement("small"); w.textContent = WORDS[days[s].kind]; c.append(icons(days[s].kind), w); }
     }
     $("months").append(h);
     if (first) {
       var key = document.createElement("p"); key.className = "key"; key.style.marginBottom = "10px";
-      Object.keys(NAMES).forEach(function (n) { var sp = document.createElement("span"), em = document.createElement("em"); em.className = n; sp.append(em, NAMES[n]); key.append(sp); });
+      Object.keys(NAMES).forEach(function (n) { var sp = document.createElement("span"), em = document.createElement("em"); em.className = n; if (ICONS[n]) em.append(icons(n)); sp.append(em, NAMES[n]); key.append(sp); });
       $("months").append(key); first = false;
     }
     $("months").append(g);

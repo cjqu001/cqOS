@@ -45,7 +45,7 @@ Every registered app already gets the voice command “open …” regardless of
 | Local speech | ✅ Live | faster-whisper in backend | 1 | — |
 | Local LLM | ⏳ | Ollama HTTP API (`localhost:11434`) | 6 | Install Ollama + model |
 | Speech synthesis | 🟡 OS voices | Piper (MIT) in backend | 7 | — |
-| MCP | ⏳ | Expose command registry as MCP tools (optional) | 6–7 | — |
+| ChatGPT (MCP) | 🔵 Built, not connected yet | One server for tasks, projects, habits and a daily briefing: [CHATGPT_INTEGRATION.md](CHATGPT_INTEGRATION.md), [MCP_MODULES.md](MCP_MODULES.md) | 6–7 | Connection password + tunnel |
 
 ## Availability indicators
 With the backend running, tiles that have **Availability indicator** enabled show a green/red dot. The backend fetches the URL (http/https only, 3 s timeout) — the browser can’t check other origins itself.

@@ -25,8 +25,8 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
-      - run: pip install -r backend/requirements-dev.txt
-      - run: python -m pytest backend/tests -q
+      - run: pip install -r backend/requirements-dev.txt -r mcp_server/requirements.txt
+      - run: python -m pytest backend/tests mcp_server/tests -q
 
   frontend:
     runs-on: ubuntu-latest

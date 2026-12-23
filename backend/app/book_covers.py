@@ -1,6 +1,6 @@
 """Cover images for book files, made on this machine.
 
-PDF: the first page, rendered with pdfium (pypdfium2). EPUB: the cover image the book names in its package file.
+PDF: the first page, rendered with pdfium (pypdfium2), unless it is only a page of text (``plain_page``). EPUB: the cover image the book names in its package file.
 Each cover is a small JPEG cached in backend/data/covers (git-ignored), keyed by the file's path, size and
 modification time, so a book is read once. The book files are only read, never changed. No network, no AI.
 
@@ -53,7 +53,12 @@ def cover(file: Path) -> bytes | None:
     cache = cache_dir()
     jpg, miss = cache / f"{key}.jpg", cache / f"{key}.none"
     if jpg.is_file():
-        return jpg.read_bytes()
+        data = jpg.read_bytes()
+        # Covers cached before plain pages were left out are checked here once, then remembered as "none".
+        if file.suffix.lower() != ".pdf" or not plain_page(Image.open(io.BytesIO(data))):
+            return data
+        miss.touch()
+        jpg.unlink(missing_ok=True)
     if miss.is_file():
         return None
     try:
@@ -88,6 +93,25 @@ def _jpeg(img) -> bytes:
     return out.getvalue()
 
 
+def plain_page(img) -> bool:
+    """True when a PDF's first page is not a cover: a sideways page (a table), or white paper with only small print.
+
+    The Books page then draws a cover from the title, which reads better than a blank-looking white page. White covers
+    with colour or large type ("The ONE Thing") are kept.
+    """
+    if img.width > img.height * 0.95:
+        return True
+    rgb = img.convert("RGB")
+    small = rgb.resize((60, 90), Image.BOX).tobytes()
+    cells = [small[i:i + 3] for i in range(0, len(small), 3)]
+    white = sum(min(c) > 232 for c in cells) / len(cells)
+    colour = sum(max(c) - min(c) > 40 for c in cells) / len(cells)
+    # Averaged into coarse blocks, lines of text turn light grey; only big letters and pictures stay dark.
+    blocks = rgb.convert("L").resize((24, 36), Image.BOX).tobytes()
+    heavy = sum(v < 120 for v in blocks) / len(blocks)
+    return white > 0.5 and colour < 0.05 and heavy < 0.035
+
+
 def _pdf_cover(file: Path) -> bytes | None:
     with _pdf_lock:
         pdf = pdfium.PdfDocument(str(file))
@@ -100,7 +124,7 @@ def _pdf_cover(file: Path) -> bytes | None:
             page.close()
         finally:
             pdf.close()
-    return _jpeg(img)
+    return None if plain_page(img) else _jpeg(img)
 
 
 def epub_cover_path(names: list[str], read) -> str | None:

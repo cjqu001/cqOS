@@ -33,7 +33,6 @@ export interface Book extends BookUse {
   addedAt: string;
 }
 
-export interface Shelf { name: string; books: Book[]; note?: string }
 
 /** Last scan of a book folder the backend serves (GET /api/library/<name>); kept locally so the shelf shows offline. */
 export interface NasLibrary {
@@ -51,8 +50,14 @@ export function parseBookFile(file: string): { title: string; author?: string } 
   if (!/\s/.test(base)) base = base.replace(/[-_]+/g, " ");
   const m = /^(.{2,45}?) - (.+)$/.exec(base);
   if (m && (/,| et al\.?| and /.test(m[1]) || /^[A-Z][a-z]+$/.test(m[1]))) return { title: m[2].trim(), author: m[1].trim() };
+  // "Goldman L., Cooney K. Goldman-Cecil Medicine 27ed 2024": surnames with initials, then the title.
+  const n = /^((?:[A-Z][\w'’-]+ [A-Z]\.,? )+)(.{3,})$/.exec(base);
+  if (n) return { title: n[2].trim(), author: n[1].trim().replace(/,$/, "") };
   return { title: base };
 }
+
+/** Raise when the backend starts choosing covers differently, so browsers drop the ones they kept. */
+const COVER_VERSION = 2;
 
 /** Books for the NAS Library shelf: each opens the file through the backend's read-only folder route. */
 export function nasBooks(lib: NasLibrary, site = "library"): Book[] {
@@ -61,7 +66,7 @@ export function nasBooks(lib: NasLibrary, site = "library"): Book[] {
     const id = `nas:${f.name}`;
     const file = encodeURIComponent(f.name);
     // The backend renders the first page (PDF) or the book's own cover (EPUB) as the cover image.
-    return { ...lib.meta?.[id], id, title, author, url: `/api/local/${site}/${file}`, cover: `/api/cover/${site}/${file}`, shelf: NAS_SHELF, kind: "book", fixed: true, addedAt: new Date(f.modified * 1000).toISOString() };
+    return { ...lib.meta?.[id], id, title, author, url: `/api/local/${site}/${file}`, cover: `/api/cover/${site}/${file}?v=${COVER_VERSION}`, shelf: NAS_SHELF, kind: "book", fixed: true, addedAt: new Date(f.modified * 1000).toISOString() };
   });
 }
 
@@ -69,17 +74,6 @@ export function matchesBook(b: Book, query: string): boolean {
   const q = query.trim().toLowerCase();
   if (!q) return true;
   return [b.title, b.author ?? "", b.shelf, ...(b.tags ?? [])].some((s) => s.toLowerCase().includes(q));
-}
-
-/** Group covers into shelves (first-seen order), skipping plain links and filtering by the search. */
-export function shelvesOf(books: Book[], query = ""): Shelf[] {
-  const out = new Map<string, Book[]>();
-  for (const b of books) {
-    if (b.kind === "link" || !matchesBook(b, query)) continue;
-    const name = b.shelf.trim() || "Books";
-    out.set(name, [...(out.get(name) ?? []), b]);
-  }
-  return [...out].map(([name, list]) => ({ name, books: list }));
 }
 
 /** Small corner badge: "Chapter", or the edition year in the title. */
@@ -136,7 +130,7 @@ export function sourceLabel(url: string): string {
   } catch { return ""; }
 }
 
-/* ---------- Library: featured shelves, tags and Include/Exclude filters ---------- */
+/* ---------- Library: favorites, tags and Include/Exclude filters ---------- */
 
 const time = (iso?: string) => (iso ? Date.parse(iso) || 0 : 0);
 const covers = (books: Book[]) => books.filter((b) => b.kind !== "link");
@@ -146,22 +140,13 @@ export function recordOpen<T extends BookUse>(x: T, now = new Date()): T {
   return { ...x, openCount: (x.openCount ?? 0) + 1, lastOpened: now.toISOString() };
 }
 
-export const FEATURED = ["Favorites", "Recently opened", "Most opened", "Recently added"] as const;
-
-/** The four rows at the top of the library, most relevant first; a row may be empty. */
-export function featuredShelves(books: Book[], limit = 20): Shelf[] {
-  const list = covers(books);
-  const byTitle = (a: Book, b: Book) => a.title.localeCompare(b.title);
-  const take = (bs: Book[]) => bs.slice(0, limit);
-  return [
-    { name: "Favorites", books: take(list.filter((b) => b.favorite).sort((a, b) => time(b.lastOpened) - time(a.lastOpened) || byTitle(a, b))) },
-    { name: "Recently opened", books: take(list.filter((b) => b.lastOpened).sort((a, b) => time(b.lastOpened) - time(a.lastOpened))) },
-    { name: "Most opened", books: take(list.filter((b) => (b.openCount ?? 0) > 0).sort((a, b) => (b.openCount ?? 0) - (a.openCount ?? 0) || time(b.lastOpened) - time(a.lastOpened))) },
-    { name: "Recently added", books: take([...list].sort((a, b) => time(b.addedAt) - time(a.addedAt) || byTitle(a, b))) },
-  ];
+/** The Favorites row at the top of the library: last opened first; may be empty. */
+export function favoriteBooks(books: Book[], limit = 20): Book[] {
+  return covers(books).filter((b) => b.favorite)
+    .sort((a, b) => time(b.lastOpened) - time(a.lastOpened) || a.title.localeCompare(b.title)).slice(0, limit);
 }
 
-export const TAG_GROUPS = ["Collection", "Status", "Format", "Source", "Edition", "Tags"] as const;
+export const TAG_GROUPS = ["Status", "Format", "Source", "Edition", "Tags"] as const;
 export type TagGroup = (typeof TAG_GROUPS)[number];
 export interface BookTag { key: string; group: TagGroup; label: string }
 const EDITIONS = ["2025 or later", "2020–2024", "2010–2019", "Before 2010", "No year"] as const;
@@ -180,9 +165,9 @@ function editionOf(title: string): (typeof EDITIONS)[number] {
 
 const tag = (group: TagGroup, label: string): BookTag => ({ key: `${group}:${label}`, group, label });
 
-/** Every tag a book carries: its collection, use status, format, source, edition and the user's own tags. */
+/** Every tag a book carries: its use status, format, source, edition and the user's own tags. */
 export function tagsOf(b: Book): BookTag[] {
-  const out = [tag("Collection", b.shelf.trim() || "Books")];
+  const out: BookTag[] = [];
   if (b.favorite) out.push(tag("Status", "Favorite"));
   out.push(tag("Status", (b.openCount ?? 0) > 0 ? "Opened" : "Not opened yet"));
   out.push(tag("Format", b.kind === "chapter" ? "Chapter" : "Book"));
@@ -194,7 +179,7 @@ export function tagsOf(b: Book): BookTag[] {
 
 export interface TagCount extends BookTag { count: number; color: string }
 
-/** Sidebar groups with the tags present and how many books carry each. Collections keep shelf order, editions run newest first. */
+/** Sidebar groups with the tags present and how many books carry each. Editions run newest first. */
 export function tagIndex(books: Book[]): { group: TagGroup; tags: TagCount[] }[] {
   const counts = new Map<string, TagCount>();
   for (const b of covers(books)) for (const t of tagsOf(b)) {
@@ -205,8 +190,8 @@ export function tagIndex(books: Book[]): { group: TagGroup; tags: TagCount[] }[]
   return TAG_GROUPS.map((group) => {
     const tags = all.filter((t) => t.group === group);
     if (group === "Edition") tags.sort((a, b) => EDITIONS.indexOf(a.label as never) - EDITIONS.indexOf(b.label as never));
-    else if (group !== "Collection") tags.sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
-    // Collections and the user's tags get distinct colours in list order; other groups share one colour.
+    else tags.sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+    // The user's tags get distinct colours in list order; other groups share one colour.
     tags.forEach((t, i) => { t.color = GROUP_COLORS[group] ?? TAG_COLORS[i % TAG_COLORS.length]; });
     return { group, tags };
   }).filter((g) => g.tags.length);
@@ -225,8 +210,8 @@ export function cycleFilter(filters: TagFilters, key: string): TagFilters {
 }
 
 /**
- * Search plus tag filters. Included tags in the same group are alternatives (Reference OR Ultrasound);
- * different groups must all match (Reference AND Favorite). Any excluded tag hides the book.
+ * Search plus tag filters. Included tags in the same group are alternatives (NAS OR ClinicalKey);
+ * different groups must all match (NAS AND Favorite). Any excluded tag hides the book.
  */
 export function filterBooks(books: Book[], query: string, filters: TagFilters): Book[] {
   const include = new Map<string, Set<string>>();
@@ -262,12 +247,26 @@ export function parseTags(text: string): string[] {
   return [...new Set(text.split(",").map((t) => t.trim()).filter(Boolean))];
 }
 
+/** True for a link to the top of the NAS book folder itself, whose books are already in the library. */
+export function isNasFolderLink(url: string, site = "library"): boolean {
+  return new RegExp(`^/api/local/${site}/?$`).test(url.trim());
+}
 
-/** How the library orders books within each shelf. */
-export type BookSort = "shelf" | "title" | "author" | "added" | "opened" | "most" | "favorites";
+/** Cover width in pixels for each cover view, set with the size slider. */
+export const COVER_SIZE = { min: 70, max: 260, step: 10, grid: 150, compact: 100 } as const;
+export type CoverSizes = { grid: number; compact: number };
+
+/** Saved cover sizes, with anything missing or out of range put right. */
+export function coverSizes(saved: unknown): CoverSizes {
+  const s = (saved ?? {}) as Partial<Record<keyof CoverSizes, unknown>>;
+  const fix = (v: unknown, or: number) => (typeof v === "number" && Number.isFinite(v) ? Math.min(COVER_SIZE.max, Math.max(COVER_SIZE.min, v)) : or);
+  return { grid: fix(s.grid, COVER_SIZE.grid), compact: fix(s.compact, COVER_SIZE.compact) };
+}
+
+/** How the library orders its books. */
+export type BookSort = "title" | "author" | "added" | "opened" | "most" | "favorites";
 export const BOOK_SORTS: { id: BookSort; label: string }[] = [
-  { id: "shelf", label: "Shelf order" },
-  { id: "title", label: "Title A–Z" },
+  { id: "title", label: "Name A–Z" },
   { id: "author", label: "Author A–Z" },
   { id: "added", label: "Recently added" },
   { id: "opened", label: "Recently opened" },
@@ -277,10 +276,9 @@ export const BOOK_SORTS: { id: BookSort; label: string }[] = [
 
 /** Sorts a copy of `books`; ties keep their current order. Pure, for tests. */
 export function sortBooks(books: Book[], sort: BookSort): Book[] {
-  if (sort === "shelf") return books;
   const t = (b: Book) => b.title.replace(/^(the|a|an)\s+/i, "").toLocaleLowerCase();
-  const by: Record<Exclude<BookSort, "shelf">, (a: Book, b: Book) => number> = {
-    title: (a, b) => t(a).localeCompare(t(b)),
+  const by: Record<BookSort, (a: Book, b: Book) => number> = {
+    title: (a, b) => t(a).localeCompare(t(b), undefined, { numeric: true }),
     author: (a, b) => (!a.author ? 1 : 0) - (!b.author ? 1 : 0) || (a.author ?? "").localeCompare(b.author ?? "") || t(a).localeCompare(t(b)),
     added: (a, b) => (b.addedAt ?? "").localeCompare(a.addedAt ?? ""),
     opened: (a, b) => (b.lastOpened ?? "").localeCompare(a.lastOpened ?? ""),

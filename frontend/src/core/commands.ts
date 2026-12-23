@@ -308,6 +308,21 @@ export function buildCommands(apps: AppEntry[]): Command[] {
       run: (ctx) => { ctx.navigate("/tasks?view=waiting"); return "Showing waiting-for list"; },
     },
     {
+      id: "act:nas-books", title: "NAS books (on the Books page)", group: "Actions", icon: "Library",
+      phrases: ["nas books", "nas library", "my nas books", "library books", "show nas books"],
+      run: (ctx) => { ctx.navigate("/books?source=nas"); return "Showing your NAS books"; },
+    },
+    {
+      id: "act:someday", title: "Someday / maybe list", group: "Actions", icon: "Sparkles",
+      phrases: ["someday", "someday maybe", "someday list", "show someday"],
+      run: (ctx) => { ctx.navigate("/tasks?view=someday"); return "Showing someday / maybe"; },
+    },
+    {
+      id: "act:reference", title: "Reference list", group: "Actions", icon: "Library",
+      phrases: ["reference list", "reference items", "show reference"],
+      run: (ctx) => { ctx.navigate("/tasks?view=reference"); return "Showing reference items"; },
+    },
+    {
       id: "act:briefing", title: "Start my day (briefing)", group: "Actions", icon: "Sunrise",
       phrases: ["start my day", "morning briefing", "briefing", "daily briefing", "read me my schedule", "read my schedule"],
       run: (ctx) => { ctx.navigate("/today?briefing=1"); return "Opened today's briefing"; },

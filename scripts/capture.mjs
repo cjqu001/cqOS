@@ -74,6 +74,13 @@ async function go(page, route) {
   await page.waitForTimeout(350);
 }
 
+/** Screenshot a whole page: the app scrolls inside .content, so let the shell grow to its content first. */
+async function shotFull(page, path) {
+  const style = await page.addStyleTag({ content: ".shell { grid-template-rows: auto !important; }" });
+  await page.screenshot({ path, fullPage: true });
+  await style.evaluate((el) => el.remove());
+}
+
 /** Serialize an on-page SVG into a standalone file with all CSS variables resolved. */
 async function exportSvg(page, selector) {
   return page.evaluate((sel) => {
@@ -128,7 +135,7 @@ async function main() {
     await go(page, "/voice");
     await page.getByRole("button", { name: /Run \d+ checks/ }).click();
     await page.waitForTimeout(200);
-    await page.screenshot({ path: join(SHOTS, "27-voice-self-test.png"), fullPage: true });
+    await shotFull(page, join(SHOTS, "27-voice-self-test.png"));
     // Command palette
     await go(page, "/today");
     await page.keyboard.press("Control+k");
@@ -144,7 +151,7 @@ async function main() {
 
     // Full-page dashboard for the book
     await go(page, "/today"); await page.reload(); await page.waitForTimeout(400);
-    await page.screenshot({ path: join(SHOTS, "00-dashboard-full.png"), fullPage: true });
+    await shotFull(page, join(SHOTS, "00-dashboard-full.png"));
 
     // --- Diagrams ---
     for (const [route, id] of DIAGRAMS) {

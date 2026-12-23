@@ -35,26 +35,41 @@ export function FoundChips({ found, onTakeBack }: { found: Found[]; onTakeBack: 
   );
 }
 
-/** One-line "Add a task" box that understands dates, times, repeats, @contexts, #projects and "!". */
+/**
+ * "Add a task" box that understands dates, times, repeats, @contexts, #projects and "!".
+ * Tab goes from the title to Details; Enter in the title (Ctrl+Enter in Details) adds and starts the next one.
+ */
 export function TaskComposer({ label, extra, onAdd, onClose }: { label: string; extra?: Partial<Task>; onAdd: (t: Task) => void; onClose: () => void }) {
   const c = useComposer();
   const input = useRef<HTMLInputElement>(null);
-  const add = () => {
+  const [details, setDetails] = useState("");
+  // Details typed without a title still make a task: its first line becomes the title.
+  const made = () => {
     const t = c.task(extra);
+    if (!t) return taskFromText(details, { projects: store.get("projects"), extra });
+    return details.trim() ? { ...t, notes: details.trim() } : t;
+  };
+  const add = () => {
+    const t = made();
     if (!t) { onClose(); return; }
     onAdd(t);
     c.reset();
+    setDetails("");
     input.current?.focus();
   };
   return (
-    <div className="gtasks-adding">
+    <div className="gtasks-adding"
+      onKeyDown={(e) => { if (e.key === "Escape") { c.reset(); setDetails(""); onClose(); } }}
+      onBlur={(e) => { if (e.currentTarget.contains(e.relatedTarget as Node | null)) return; const t = made(); if (t) onAdd(t); onClose(); }}>
       <div className="gtasks-add-row">
         <span className="gtasks-circle" aria-hidden />
         <input ref={input} className="gtasks-add-input" autoFocus value={c.text} placeholder="Call the lab tomorrow 3pm" aria-label={label} enterKeyHint="done"
           onChange={(e) => c.setText(e.target.value)}
-          onKeyDown={(e) => { if (e.key === "Enter") add(); if (e.key === "Escape") { c.reset(); onClose(); } }}
-          onBlur={() => { const t = c.task(extra); if (t) onAdd(t); onClose(); }} />
+          onKeyDown={(e) => { if (e.key === "Enter") add(); }} />
       </div>
+      <textarea className="gtasks-add-details" rows={1} value={details} placeholder="Details" aria-label="Details of the new task"
+        onChange={(e) => setDetails(e.target.value)}
+        onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); add(); } }} />
       <FoundChips found={c.found} onTakeBack={c.takeBack} />
     </div>
   );

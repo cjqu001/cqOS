@@ -1,0 +1,77 @@
+# CQ OS MCP server. From the repository root:
+#   docker compose -f mcp_server/docker-compose.yml up -d --build
+# The port is open on this computer only; a tunnel carries it to ChatGPT (CHATGPT_INTEGRATION.md).
+name: cqos-mcp
+services:
+  mcp:
+    build:
+      context: ..
+      dockerfile: mcp_server/Dockerfile
+    image: cqos-mcp
+    container_name: cqos-mcp
+    env_file: .env
+    environment:
+      CQOS_API_URL: ${CQOS_API_URL:-http://host.docker.internal:8000}
+    ports:
+      - "127.0.0.1:8790:8790"
+    volumes:
+      - data:/data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    restart: unless-stopped
+
+  # Only with a domain on Cloudflare (free plan): docker compose -f mcp_server/docker-compose.yml --profile cloudflare up -d
+  cloudflared:
+    profiles: [cloudflare]
+    image: cloudflare/cloudflared:latest
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    depends_on: [mcp]
+    restart: unless-stopped
+
+  # Its own Tailscale device, so the public address uses port 443 without touching this computer's private :443.
+  # It becomes public (Funnel) as soon as you approve the device: ... --profile tailscale up -d
+  tailscale:
+    profiles: [tailscale]
+    image: tailscale/tailscale:stable
+    container_name: cqos-mcp-tailscale
+    hostname: cqos
+    environment:
+      TS_HOSTNAME: cqos
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: "true"
+      TS_AUTH_ONCE: "true"
+      TS_SERVE_CONFIG: /config/serve.json
+    volumes:
+      - tailscale:/var/lib/tailscale
+      - ./tailscale:/config:ro
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    depends_on: [mcp]
+    restart: unless-stopped
+
+  # One-time sign-in. The service above restarts every minute until it is signed in, which voids its approval link.
+  tailscale-login:
+    profiles: [login]
+    image: tailscale/tailscale:stable
+    hostname: cqos
+    entrypoint: ["sh", "-c"]
+    command:
+      - >-
+        tailscaled --tun=userspace-networking --statedir=/var/lib/tailscale
+        --state=/var/lib/tailscale/tailscaled.state --socket=/tmp/ts.sock 2>/dev/null &
+        sleep 3; tailscale --socket=/tmp/ts.sock up --hostname=cqos --accept-dns=false && echo Signed in.
+    volumes:
+      - tailscale:/var/lib/tailscale
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+volumes:
+  data:
+  tailscale:

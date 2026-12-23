@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Icon } from "../../components/Icon";
 import { Empty, MockBanner, PageHead, Seg } from "../../components/ui";
 import { uid } from "../../core/dates";
 import { useCollection } from "../../core/store";
 import { apiBase, useBackend } from "../../core/backend";
 import {
-  bookBadge, bookHref, coverColor, coverLines, coverSrc, cycleFilter, featuredShelves, filterBooks, isBookUrl, nasBooks, parseTags, recordOpen,
-  shelvesOf, sortBooks, BOOK_SORTS, sourceLabel, tagColor, tagIndex, NAS_SHELF, type Book, type BookKind, type BookSort, type BookTag, type BookUse, type NasLibrary, type TagFilters,
+  bookBadge, bookHref, coverColor, coverLines, coverSizes, coverSrc, isNasFolderLink, COVER_SIZE, cycleFilter, favoriteBooks, filterBooks, isBookUrl, nasBooks, parseTags, recordOpen,
+  sortBooks, BOOK_SORTS, sourceLabel, tagColor, tagIndex, NAS_SHELF, type Book, type BookKind, type BookSort, type BookTag, type BookUse, type NasLibrary, type TagFilters,
 } from "../../core/books";
 
 const NAS_SITE = "library";
@@ -15,10 +16,16 @@ type View = "grid" | "compact" | "list";
 const stamp = (sec?: number | null) => (sec ? new Date(sec * 1000).toLocaleString(undefined, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }) : "never");
 const when = (iso?: string) => (iso ? new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "—");
 const SORT_KEY = "cqos.books.sort";
-const readSort = (): BookSort => { try { const v = localStorage.getItem(SORT_KEY); return BOOK_SORTS.some((s) => s.id === v) ? v as BookSort : "shelf"; } catch { return "shelf"; } };
+const readSort = (): BookSort => { try { const v = localStorage.getItem(SORT_KEY); return BOOK_SORTS.some((s) => s.id === v) ? v as BookSort : "title"; } catch { return "title"; } };
 const readView = (): View => { try { const v = localStorage.getItem(VIEW_KEY); return v === "compact" || v === "list" ? v : "grid"; } catch { return "grid"; } };
+const SIZE_KEY = "cqos.books.size";
+const COLLAPSED_KEY = "cqos.books.collapsed";
+const readJson = (key: string): unknown => { try { return JSON.parse(localStorage.getItem(key) ?? "null"); } catch { return null; } };
+const writeJson = (key: string, v: unknown) => { try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* private mode */ } };
+/** Names of folded sections: "Favorites", "All books". */
+const readCollapsed = (): string[] => { const v = readJson(COLLAPSED_KEY); return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []; };
 
-/** Books: a digital library. Shelves of covers on top, the whole library below, tags on the left; each cover opens the book where it lives. */
+/** Books: a digital library. Favorites on top, then every book in one list, tags on the left; each cover opens the book where it lives. */
 export default function Books() {
   const [books, setBooks] = useCollection("books");
   const [query, setQuery] = useState("");
@@ -27,12 +34,16 @@ export default function Books() {
   const setView = (v: View) => { setViewState(v); try { localStorage.setItem(VIEW_KEY, v); } catch { /* private mode */ } };
   const [sort, setSortState] = useState<BookSort>(readSort);
   const setSort = (v: BookSort) => { setSortState(v); try { localStorage.setItem(SORT_KEY, v); } catch { /* private mode */ } };
+  const [sizes, setSizesState] = useState(() => coverSizes(readJson(SIZE_KEY)));
+  const setSize = (px: number) => { if (view === "list") return; const n = { ...sizes, [view]: px }; setSizesState(n); writeJson(SIZE_KEY, n); };
+  const [collapsed, setCollapsedState] = useState(readCollapsed);
+  const toggle = (name: string) => setCollapsedState((c) => { const n = c.includes(name) ? c.filter((x) => x !== name) : [...c, name]; writeJson(COLLAPSED_KEY, n); return n; });
   const [editing, setEditing] = useState<Book | null>(null);
   const [isNew, setIsNew] = useState(false);
   const backend = useBackend();
   const [nas, setNas] = useCollection("nasLibrary");
   const [scanning, setScanning] = useState(false);
-  // The NAS Library shelf mirrors the folder itself (read through the backend); the last scan is kept for offline use.
+  // NAS books mirror the folder itself (read through the backend); the last scan is kept for offline use.
   const scan = useCallback(async () => {
     setScanning(true);
     try {
@@ -50,9 +61,20 @@ export default function Books() {
   const index = useMemo(() => tagIndex(all), [all]);
   const active = Object.keys(filters).length > 0 || !!query.trim();
   const shown = useMemo(() => sortBooks(filterBooks(all, query, filters), sort), [all, query, filters, sort]);
-  const featured = useMemo(() => (active ? [] : featuredShelves(all)), [all, active]);
-  const library = shelvesOf(shown);
+  const favorites = useMemo(() => (active ? [] : favoriteBooks(all)), [all, active]);
   const links = books.filter((b) => b.kind === "link");
+  // A search or filter always shows its matches, even when the list is folded.
+  const isOpen = (name: string) => active || !collapsed.includes(name);
+
+  const showNas = useCallback(() => { setQuery(""); setFilters({ "Source:NAS": "in" }); }, []);
+  // "/books?source=nas" (the "NAS books" command) opens with only the NAS books shown.
+  const [params, setParams] = useSearchParams();
+  const wantNas = params.get("source") === "nas";
+  useEffect(() => {
+    if (!wantNas) return;
+    showNas();
+    setParams((p) => { const n = new URLSearchParams(p); n.delete("source"); return n; }, { replace: true });
+  }, [wantNas, showNas, setParams]);
   const count = books.filter((b) => b.kind !== "link").length;
   const nasNote = `${nas.files.length} files · updated ${stamp(nas.scannedAt)}${nas.newest ? ` · newest file ${stamp(nas.newest)}` : ""}`;
 
@@ -73,7 +95,7 @@ export default function Books() {
   const remove = (id: string) => { setBooks((bs) => bs.filter((x) => x.id !== id)); setEditing(null); };
   const add = () => {
     setIsNew(true);
-    setEditing({ id: uid("bk"), title: "", url: "", shelf: library[0]?.name !== NAS_SHELF ? library[0]?.name ?? "Books" : "Books", kind: "book", addedAt: new Date().toISOString() });
+    setEditing({ id: uid("bk"), title: "", url: "", shelf: books.find((b) => b.kind !== "link")?.shelf ?? "Books", kind: "book", addedAt: new Date().toISOString() });
   };
   const tile = (b: Book) => <Cover key={b.id} book={b} onOpen={() => open(b)} onStar={() => star(b)} onEdit={() => edit(b)} />;
 
@@ -81,14 +103,15 @@ export default function Books() {
     <div className="page books-page">
       <PageHead title="Books" icon="BookOpen" sub={`${count} ClinicalKey books and chapters · ${nas.files.length} on the NAS · click a cover to open it`}
         actions={<>
-          {links.map((l) => (
-            <a key={l.id} className="btn btn-ghost" href={bookHref(l.url, apiBase())} target="_blank" rel="noreferrer" title={l.url}><Icon name="ExternalLink" size={14} />{l.title}</a>
+          {links.map((l) => (isNasFolderLink(l.url, NAS_SITE) && nas.files.length > 0
+            ? <button key={l.id} className="btn btn-ghost" onClick={showNas} title={`Show only the ${nas.files.length} NAS books here`}><Icon name="Library" size={14} />{l.title}</button>
+            : <a key={l.id} className="btn btn-ghost" href={bookHref(l.url, apiBase())} target="_blank" rel="noreferrer" title={l.url}><Icon name="ExternalLink" size={14} />{l.title}</a>
           ))}
           <button className="btn btn-primary" onClick={add}><Icon name="Plus" size={14} />Add book</button>
         </>} />
       {books.some((b) => b.mock) && <MockBanner>Sample books for the demo. Your own shelf is kept in your local CQ OS backend.</MockBanner>}
 
-      <div className={`lib lib-view-${view}`}>
+      <div className={`lib lib-view-${view}`} style={view === "list" ? undefined : { "--tile": `${sizes[view]}px` } as React.CSSProperties}>
         <aside className="lib-side" aria-label="Library filters">
           <div className="lib-search">
             <Icon name="Search" size={14} />
@@ -105,6 +128,7 @@ export default function Books() {
           ))}
           <div className="lib-source">
             <span className="grow">NAS Library · {nasNote}{nas.error && <span className="lib-error"> · {nas.error}</span>}</span>
+            <a className="icon-btn sm" href={bookHref(`/api/local/${NAS_SITE}/`, apiBase())} target="_blank" rel="noreferrer" aria-label="Open the NAS folder" title="Open the NAS folder as a file list, sub-folders included"><Icon name="FolderOpen" size={13} /></a>
             <button className="icon-btn sm" onClick={() => void scan()} disabled={scanning} aria-label="Refresh NAS Library" title="Read the NAS folder again"><Icon name="RefreshCw" size={13} /></button>
           </div>
         </aside>
@@ -124,6 +148,11 @@ export default function Books() {
                 </>
               : <span className="lib-count">{all.filter((b) => b.kind !== "link").length} books</span>}
             <span className="spacer" />
+            {view !== "list" && (
+              <label className="lib-size" title="Cover size: smaller covers fit more per row"><Icon name="LayoutGrid" size={13} /><span className="sr-only">Cover size</span>
+                <input type="range" aria-label="Cover size" min={COVER_SIZE.min} max={COVER_SIZE.max} step={COVER_SIZE.step} value={sizes[view]} onChange={(e) => setSize(Number(e.target.value))} />
+              </label>
+            )}
             <label className="lib-sort"><Icon name="ArrowDown" size={13} /><span className="sr-only">Sort books</span>
               <select className="select" aria-label="Sort books" value={sort} onChange={(e) => setSort(e.target.value as BookSort)}>
                 {BOOK_SORTS.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
@@ -133,33 +162,37 @@ export default function Books() {
               items={[{ id: "grid", label: "Grid", icon: "LayoutGrid" }, { id: "compact", label: "Compact", icon: "Boxes" }, { id: "list", label: "List", icon: "List" }]} />
           </div>
 
-          {featured.map((s) => (s.books.length || s.name === "Favorites") && (
-            <section key={s.name} className="lib-shelf" aria-label={s.name}>
-              <h2 className="lib-shelf-head">{s.name}<span>{s.books.length}</span></h2>
-              {s.books.length
-                ? <div className="lib-row">{s.books.map(tile)}</div>
-                : <p className="lib-empty">Star a book (hover its cover) to keep it here.</p>}
+          {favorites.length > 0 && (
+            <section className="lib-shelf" aria-label="Favorites">
+              <ShelfHead name="Favorites" count={favorites.length} open={isOpen("Favorites")} onToggle={() => toggle("Favorites")} />
+              {isOpen("Favorites") && <div className="lib-row">{favorites.map(tile)}</div>}
             </section>
-          ))}
+          )}
 
-          {!active && <h2 className="lib-title">Library</h2>}
           {!shown.length && <Empty>{active ? "No books match these filters." : "No books yet. Add one with its link."}</Empty>}
-          {view === "list"
-            ? shown.length > 0 && <BookList shelves={library} onOpen={open} onStar={star} onEdit={edit} />
-            : library.map((s) => (
-              <section key={s.name} className="lib-shelf" aria-label={s.name}>
-                <h2 className="lib-shelf-head">
-                  <button className="lib-shelf-link" title={`Show only ${s.name}`} onClick={() => setFilters({ [`Collection:${s.name}`]: "in" })}>{s.name}</button>
-                  <span>{s.books.length}</span>
-                </h2>
-                <div className="lib-grid">{s.books.map(tile)}</div>
-              </section>
-            ))}
+          {shown.length > 0 && (
+            <section className="lib-shelf" aria-label="All books">
+              {!active && <ShelfHead name="All books" count={shown.length} open={isOpen("All books")} onToggle={() => toggle("All books")} />}
+              {isOpen("All books") && (view === "list"
+                ? <BookList books={shown} onOpen={open} onStar={star} onEdit={edit} />
+                : <div className="lib-grid">{shown.map(tile)}</div>)}
+            </section>
+          )}
         </div>
       </div>
 
       {editing && <BookEditor book={editing} isNew={isNew} shelves={[...new Set(books.map((b) => b.shelf))].filter((s) => s !== NAS_SHELF)}
         onSave={save} onRemove={remove} onClose={() => setEditing(null)} />}
+    </div>
+  );
+}
+
+/** A section's heading: click it to fold or unfold the section. */
+function ShelfHead({ name, count, open, onToggle }: { name: string; count: number; open: boolean; onToggle: () => void }) {
+  return (
+    <div className={`lib-shelf-head${open ? "" : " folded"}`}>
+      <h2><button className="lib-shelf-toggle" aria-expanded={open} onClick={onToggle} title={open ? `Collapse ${name}` : `Expand ${name}`}><Icon name={open ? "ChevronDown" : "ChevronRight"} size={14} />{name}</button></h2>
+      <span>{count}</span>
     </div>
   );
 }
@@ -227,12 +260,12 @@ function Cover({ book: b, onOpen, onStar, onEdit }: { book: Book; onOpen: () => 
   );
 }
 
-function BookList({ shelves, onOpen, onStar, onEdit }: { shelves: { name: string; books: Book[] }[]; onOpen: (b: Book) => void; onStar: (b: Book) => void; onEdit: (b: Book) => void }) {
+function BookList({ books, onOpen, onStar, onEdit }: { books: Book[]; onOpen: (b: Book) => void; onStar: (b: Book) => void; onEdit: (b: Book) => void }) {
   return (
     <table className="lib-list">
-      <thead><tr><th aria-label="Favorite" /><th>Title</th><th>Collection</th><th>Source</th><th className="num">Opens</th><th>Last opened</th><th>Added</th><th aria-label="Edit" /></tr></thead>
+      <thead><tr><th aria-label="Favorite" /><th>Title</th><th>Source</th><th className="num">Opens</th><th>Last opened</th><th>Added</th><th aria-label="Edit" /></tr></thead>
       <tbody>
-        {shelves.flatMap((s) => s.books).map((b) => (
+        {books.map((b) => (
           <tr key={b.id}>
             <td><button className={`book-star inline${b.favorite ? " on" : ""}`} onClick={() => onStar(b)} aria-pressed={!!b.favorite}
               aria-label={b.favorite ? `Remove ${b.title} from Favorites` : `Add ${b.title} to Favorites`}><Icon name="Star" size={13} /></button></td>
@@ -243,7 +276,6 @@ function BookList({ shelves, onOpen, onStar, onEdit }: { shelves: { name: string
                 {b.mock && <span className="book-badge mock">Mock</span>}
               </a>
             </td>
-            <td>{b.shelf}</td>
             <td>{sourceLabel(b.url) || "—"}</td>
             <td className="num">{b.openCount ?? 0}</td>
             <td>{when(b.lastOpened)}</td>

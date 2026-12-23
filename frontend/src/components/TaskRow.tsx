@@ -125,12 +125,16 @@ export function TaskRow({ task, showProject = true, compact = false, rowProps, g
         {open
           ? <TaskInlineEdit task={task} onClose={() => setOpen(false)} />
           : (
-            <button type="button" className="task-title truncate" onClick={edit} aria-expanded={false}
-              title="Edit title and details"
-              style={{ textDecoration: done ? "line-through" : undefined, color: done ? "var(--text-3)" : undefined }}>
-              {task.decision && <span className="badge violet" style={{ marginRight: 6 }}>Decision</span>}
-              {task.title}
-            </button>
+            <div className="task-title-line">
+              <button type="button" className="task-title truncate" onClick={edit} aria-expanded={false}
+                title="Edit title and details (Tab)"
+                onKeyDown={(e) => { if (e.key === "Tab" && !e.shiftKey && !e.altKey && !e.ctrlKey && !phone) { e.preventDefault(); setOpen(true); } }}
+                style={{ textDecoration: done ? "line-through" : undefined, color: done ? "var(--text-3)" : undefined }}>
+                {task.decision && <span className="badge violet" style={{ marginRight: 6 }}>Decision</span>}
+                {task.title}
+              </button>
+              {task.notes && <button type="button" className="task-more" tabIndex={-1} onClick={edit} title="Has details" aria-label={`Show details of “${task.title}”`}>…</button>}
+            </div>
           )}
         {!done && <PlanLine task={task} />}
         {!compact && (showProject && p || task.waitingOn) && (
@@ -140,7 +144,6 @@ export function TaskRow({ task, showProject = true, compact = false, rowProps, g
           </div>
         )}
         {done && task.completedAt && <time className="done-at" dateTime={task.completedAt}>{doneLabel(task.completedAt)}</time>}
-        {!open && task.notes && <button type="button" className="task-notes-preview" onClick={edit} aria-label={`Notes for “${task.title}”: ${task.notes}`}>{task.notes}</button>}
       </div>
       <div className="meta">
         {task.context && !compact && <span className="tiny">{task.context}</span>}
